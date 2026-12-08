@@ -1,4 +1,4 @@
-"""Unified LLM client supporting Ollama (local) and OpenAI API."""
+"""Unified LLM client supporting Ollama Cloud, Ollama (local), and OpenAI API."""
 
 from __future__ import annotations
 
@@ -29,8 +29,18 @@ class LLMClient:
         timeout: int = 120,
     ) -> None:
         self.provider = (provider or settings.llm_provider).lower()
-        self.base_url = (base_url or settings.ollama_base_url).rstrip("/")
-        self.api_key = api_key if api_key is not None else settings.openai_api_key
+        default_url = (
+            "https://ollama.com"
+            if self.provider == "ollama_cloud" and not base_url and "localhost" in settings.ollama_base_url
+            else settings.ollama_base_url
+        )
+        self.base_url = (base_url or default_url).rstrip("/")
+        if api_key is not None:
+            self.api_key = api_key
+        elif self.provider == "openai":
+            self.api_key = settings.openai_api_key
+        else:
+            self.api_key = settings.ollama_api_key
         self.timeout = timeout
 
         if model:
@@ -39,6 +49,16 @@ class LLMClient:
             self.model = settings.openai_model
         else:
             self.model = settings.ollama_model
+
+    def _ollama_headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        elif self.provider == "ollama_cloud" or "ollama.com" in self.base_url:
+            raise RuntimeError(
+                "OLLAMA_API_KEY is not set. Create an API key at https://ollama.com/settings/keys and set OLLAMA_API_KEY in .env or Streamlit secrets."
+            )
+        return headers
 
     def chat(
         self,
@@ -50,7 +70,7 @@ class LLMClient:
         """Send a system + user prompt and return the assistant's text response."""
         if self.provider == "openai":
             return self._chat_openai(system_prompt, user_prompt, temperature, max_tokens)
-        if self.provider == "ollama":
+        if self.provider in ("ollama", "ollama_cloud"):
             return self._chat_ollama(system_prompt, user_prompt, temperature, max_tokens)
         raise ValueError(f"Unsupported LLM provider: {self.provider!r}")
 
@@ -75,11 +95,12 @@ class LLMClient:
                 "num_predict": max_tokens,
             },
         }
-        resp = requests.post(url, json=payload, timeout=self.timeout)
+        headers = self._ollama_headers()
+        resp = requests.post(url, json=payload, headers=headers, timeout=self.timeout)
         if resp.status_code == 400 and "think" in resp.text.lower():
             # Older Ollama versions or non-thinking models may reject `think: False`.
             payload.pop("think", None)
-            resp = requests.post(url, json=payload, timeout=self.timeout)
+            resp = requests.post(url, json=payload, headers=headers, timeout=self.timeout)
         resp.raise_for_status()
         data = resp.json()
         content = data.get("message", {}).get("content", "")
@@ -120,7 +141,7 @@ class LLMClient:
         if self.provider == "openai":
             yield from self._stream_openai(system_prompt, user_prompt, temperature, max_tokens)
             return
-        if self.provider == "ollama":
+        if self.provider in ("ollama", "ollama_cloud"):
             yield from self._stream_ollama(system_prompt, user_prompt, temperature, max_tokens)
             return
         raise ValueError(f"Unsupported LLM provider: {self.provider!r}")
@@ -146,10 +167,11 @@ class LLMClient:
                 "num_predict": max_tokens,
             },
         }
-        with requests.post(url, json=payload, stream=True, timeout=self.timeout) as resp:
+        headers = self._ollama_headers()
+        with requests.post(url, json=payload, headers=headers, stream=True, timeout=self.timeout) as resp:
             if resp.status_code == 400:
                 payload.pop("think", None)
-                with requests.post(url, json=payload, stream=True, timeout=self.timeout) as retry:
+                with requests.post(url, json=payload, headers=headers, stream=True, timeout=self.timeout) as retry:
                     retry.raise_for_status()
                     for line in retry.iter_lines(decode_unicode=True):
                         if not line:

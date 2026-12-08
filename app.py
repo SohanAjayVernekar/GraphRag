@@ -325,7 +325,8 @@ def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None
     neo4j_ok = bool(counts)
     status_label = f"Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "Neo4j Offline"
     status_cls = "ws-chip live" if neo4j_ok else "ws-chip"
-    model_name = settings.ollama_model if settings.llm_provider == "ollama" else settings.openai_model
+    model_name = settings.ollama_model if settings.llm_provider in ("ollama", "ollama_cloud") else settings.openai_model
+    provider_label = "Ollama Cloud" if settings.llm_provider == "ollama_cloud" or "ollama.com" in settings.ollama_base_url else settings.llm_provider.upper()
     user_label = st.session_state.get("username", DEMO_USERNAME)
     st.markdown(
         f"""
@@ -336,7 +337,7 @@ def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None
           </div>
           <div class="ws-topbar-right">
             <span class="{status_cls}">{status_label}</span>
-            <span class="ws-chip">LLM · {html_lib.escape(model_name)}</span>
+            <span class="ws-chip">{html_lib.escape(provider_label)} · {html_lib.escape(model_name)}</span>
             <span class="ws-chip">User · {html_lib.escape(user_label)}</span>
           </div>
         </header>
@@ -521,7 +522,7 @@ def render_login_page() -> None:
 def render_page_header(title: str, subtitle: str, analytics: dict[str, Any]) -> None:
     counts = analytics.get("counts", {})
     corpus_label = f"{counts['articles']:,} articles" if "articles" in counts else "Corpus unavailable"
-    model_name = settings.ollama_model if settings.llm_provider == "ollama" else settings.openai_model
+    model_name = settings.ollama_model if settings.llm_provider in ("ollama", "ollama_cloud") else settings.openai_model
     st.markdown(
         f"""
         <header class="page-heading">
@@ -1346,15 +1347,25 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
 
     llm_ok = False
     llm_detail = f"Provider: {settings.llm_provider}"
-    if settings.llm_provider == "ollama":
+    if settings.llm_provider in ("ollama", "ollama_cloud"):
+        is_cloud = settings.llm_provider == "ollama_cloud" or "ollama.com" in settings.ollama_base_url
+        base_url = "https://ollama.com" if (settings.llm_provider == "ollama_cloud" and "localhost" in settings.ollama_base_url) else settings.ollama_base_url
         try:
             import urllib.request
 
-            with urllib.request.urlopen(f"{settings.ollama_base_url.rstrip('/')}/api/tags", timeout=2.5) as resp:
-                llm_ok = resp.status == 200
-            llm_detail = f"Ollama ({settings.ollama_model}) @ {settings.ollama_base_url}"
+            req = urllib.request.Request(f"{base_url.rstrip('/')}/api/tags")
+            if settings.ollama_api_key:
+                req.add_header("Authorization", f"Bearer {settings.ollama_api_key}")
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                llm_ok = resp.status == 200 and (not is_cloud or bool(settings.ollama_api_key))
+            if is_cloud and not settings.ollama_api_key:
+                llm_detail = f"Ollama Cloud ({settings.ollama_model}) · Missing OLLAMA_API_KEY"
+            else:
+                label = "Ollama Cloud" if is_cloud else "Ollama Local"
+                llm_detail = f"{label} ({settings.ollama_model}) @ {base_url}"
         except Exception:
-            llm_detail = f"Ollama unreachable @ {settings.ollama_base_url}"
+            label = "Ollama Cloud" if is_cloud else "Ollama Local"
+            llm_detail = f"{label} unreachable @ {base_url}"
     else:
         llm_ok = bool(os.getenv("OPENAI_API_KEY"))
         llm_detail = f"OpenAI-compatible ({settings.openai_model})" + (" · API key set" if llm_ok else " · Missing API key")
