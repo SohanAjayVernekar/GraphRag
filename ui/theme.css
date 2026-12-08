@@ -376,11 +376,71 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     animation: float-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .vx-mini-tile {
-    padding: 1.25rem 1.35rem;
+    padding: 1.35rem 1.45rem;
     position: relative;
     overflow: hidden;
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
+    border-top: 2px solid rgba(203, 186, 255, 0.4);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease, box-shadow 260ms ease;
     animation: float-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.vx-mini-tile:nth-child(1) { border-top-color: #c6b2ff; animation: float-rise 520ms ease-out 0.05s both, overview-float 6.2s ease-in-out 0.6s infinite; }
+.vx-mini-tile:nth-child(2) { border-top-color: #d9f797; animation: float-rise 520ms ease-out 0.14s both, overview-float 6.8s ease-in-out 1.3s infinite; }
+.vx-mini-tile:nth-child(3) { border-top-color: #89d8c7; animation: float-rise 520ms ease-out 0.22s both, overview-float 7.3s ease-in-out 2.0s infinite; }
+.vx-mini-tile:nth-child(4) { border-top-color: #ffa8ac; animation: float-rise 520ms ease-out 0.30s both, overview-float 6.5s ease-in-out 2.6s infinite; }
+@keyframes overview-float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+}
+.vx-mini-badge {
+    display: inline-block;
+    font: 600 .66rem/1 var(--mono);
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    padding: .24rem .55rem;
+    border-radius: 999px;
+    background: rgba(203, 186, 255, 0.12);
+    color: var(--violet);
+    margin-bottom: .55rem;
+}
+.overview-hero-card {
+    padding: 1.75rem 1.85rem;
+    border: 1px solid rgba(203, 186, 255, 0.22);
+    border-radius: 1.35rem;
+    background:
+        radial-gradient(circle at 92% 14%, rgba(217, 247, 151, 0.14), transparent 48%),
+        linear-gradient(135deg, rgba(38, 33, 52, 0.94), rgba(22, 20, 30, 0.97));
+    box-shadow: 0 22px 48px -24px #000e;
+    animation: float-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-hero-card h2 {
+    font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+    font-weight: 600;
+    letter-spacing: -.04em;
+    line-height: 1.15;
+    margin: .65rem 0 .65rem;
+    color: var(--text);
+}
+.overview-hero-card h2 em {
+    font: italic 400 1em/1.1 var(--serif);
+    background: linear-gradient(110deg, var(--violet), var(--lime));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.overview-hero-card p {
+    color: var(--muted);
+    font-size: .95rem;
+    line-height: 1.55;
+    margin: 0 0 1.15rem;
+}
+.vx-seg {
+    padding: 1.15rem 1.1rem;
+    background: #201d27;
+    transition: background 220ms ease, transform 220ms ease;
+}
+.vx-seg:hover {
+    background: #292435;
+    transform: translateY(-2px);
 }
 .method-grid article:nth-child(1), .vx-mini-tile:nth-child(1) { animation-delay: 0.06s; }
 .method-grid article:nth-child(2), .vx-mini-tile:nth-child(2) { animation-delay: 0.15s; }

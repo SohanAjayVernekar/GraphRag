@@ -595,26 +595,71 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
         + counts.get("semantic_similar", 0)
     )
 
+    # Interactive 3D Overview Hero Banner (Left: Quick Actions + Live Telemetry, Right: Live 3D Subgraph)
+    hero_l, hero_r = st.columns([1.05, 1.2], gap="medium")
+    with hero_l:
+        st.markdown(
+            f"""
+            <div class="overview-hero-card">
+              <span class="eyebrow"><i aria-hidden="true"></i>Live Biomedical Knowledge Graph</span>
+              <h2>Interactive <em>3D PubMed</em> intelligence at a glance.</h2>
+              <p>Orbit live Neo4j connections on the right, or jump directly into multi-hop Q&amp;A,
+              shortest-path concept discovery, and Cypher analytics.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        b1, b2 = st.columns(2, gap="small")
+        with b1:
+            if st.button("Ask GraphRAG  →", type="primary", use_container_width=True, key="ov_ask"):
+                st.session_state["nav_page"] = "Ask Graph"
+                st.rerun()
+        with b2:
+            if st.button("Full 3D Explorer  ✦", use_container_width=True, key="ov_3d"):
+                st.session_state["nav_page"] = "Knowledge graph"
+                st.rerun()
+        b3, b4 = st.columns(2, gap="small")
+        with b3:
+            if st.button("Concept Path Finder", use_container_width=True, key="ov_path"):
+                st.session_state["nav_page"] = "Concept path finder"
+                st.rerun()
+        with b4:
+            if st.button("Entity & Paper Search", use_container_width=True, key="ov_search"):
+                st.session_state["nav_page"] = "Entity & paper search"
+                st.rerun()
+    with hero_r:
+        preview_sub = analytics.get("preview_subgraph", {"nodes": [], "edges": []})
+        if preview_sub.get("nodes"):
+            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=315), height=322, scrolling=False)
+        else:
+            components.html(render_hero_3d_model(height_px=315), height=322, scrolling=False)
+
+    st.write("")
+
     if counts:
         st.markdown(
             f"""
             <div class="vx-mini-grid">
                 <div class="vx-mini-tile">
+                    <span class="vx-mini-badge">PubMed Corpus</span>
                     <div class="vx-mini-label">PubMed abstracts</div>
                     <div class="vx-mini-val">{counts.get('articles', 0):,}</div>
                     <div class="vx-mini-sub">Indexed articles</div>
                 </div>
                 <div class="vx-mini-tile">
+                    <span class="vx-mini-badge" style="color:#d9f797;background:rgba(217,247,151,0.12);">384-Dim Vectors</span>
                     <div class="vx-mini-label">Semantic chunks</div>
                     <div class="vx-mini-val">{counts.get('chunks', 0):,}</div>
                     <div class="vx-mini-sub">Searchable passages</div>
                 </div>
                 <div class="vx-mini-tile">
+                    <span class="vx-mini-badge" style="color:#89d8c7;background:rgba(137,216,199,0.12);">SciSpacy NER</span>
                     <div class="vx-mini-label">Biomedical entities</div>
                     <div class="vx-mini-val">{counts.get('entities', 0):,}</div>
                     <div class="vx-mini-sub">{typed_total:,} typed concepts</div>
                 </div>
                 <div class="vx-mini-tile">
+                    <span class="vx-mini-badge" style="color:#ffa8ac;background:rgba(255,168,172,0.12);">Neo4j Graph</span>
                     <div class="vx-mini-label">Graph relationships</div>
                     <div class="vx-mini-val">{total_rels:,}</div>
                     <div class="vx-mini-sub">{counts.get('semantic_similar', 0):,} similarity edges</div>
@@ -652,6 +697,15 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                     legend=dict(orientation="h", y=-0.05, x=0.5, xanchor="center"),
                     paper_bgcolor="rgba(0,0,0,0)",
                     font=dict(color="#E8E4F1"),
+                    annotations=[
+                        dict(
+                            text=f"<b>{typed_total:,}</b><br><span style='font-size:11px;color:#b9b3c8'>Typed Entities</span>",
+                            x=0.5,
+                            y=0.5,
+                            font=dict(size=18, color="#F5F3FA"),
+                            showarrow=False,
+                        )
+                    ],
                 )
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
             else:
@@ -678,6 +732,9 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                             name=name,
                             mode="lines+markers",
                             line=dict(color=color, width=3, shape="spline"),
+                            marker=dict(size=8, line=dict(color="#17151E", width=1.5)),
+                            fill="tozeroy" if mode == "semantic_graph" else None,
+                            fillcolor="rgba(217, 247, 151, 0.08)" if mode == "semantic_graph" else None,
                         )
                     )
                 fig2.update_layout(
