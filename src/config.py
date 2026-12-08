@@ -50,14 +50,21 @@ class Settings:
     embedding_model: str = _get_env("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
     embedding_dim: int = int(_get_env("EMBEDDING_DIM", "384"))
 
-    # LLM (supports "ollama_cloud", "ollama", or "openai")
+    # LLM (supports "groq", "gemini", "openrouter", "ollama_cloud", "ollama", or "openai")
     llm_provider: str = _LLM_PROVIDER
     ollama_base_url: str = _get_env("OLLAMA_BASE_URL", _DEFAULT_OLLAMA_URL)
     ollama_api_key: str = _get_env("OLLAMA_API_KEY", "")
     ollama_model: str = _get_env("OLLAMA_MODEL", "qwen3:8b")
     ollama_decomposition_model: str = _get_env("OLLAMA_DECOMPOSITION_MODEL", "qwen3:8b")
     openai_api_key: str = _get_env("OPENAI_API_KEY", "")
+    openai_base_url: str = _get_env("OPENAI_BASE_URL", "")
     openai_model: str = _get_env("OPENAI_MODEL", "gpt-4o-mini")
+    groq_api_key: str = _get_env("GROQ_API_KEY", "")
+    groq_model: str = _get_env("GROQ_MODEL", "llama-3.3-70b-versatile")
+    gemini_api_key: str = _get_env("GEMINI_API_KEY", "")
+    gemini_model: str = _get_env("GEMINI_MODEL", "gemini-2.5-flash")
+    openrouter_api_key: str = _get_env("OPENROUTER_API_KEY", "")
+    openrouter_model: str = _get_env("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
 
     # Pipeline parameters
     num_abstracts: int = int(_get_env("NUM_ABSTRACTS", "5000"))

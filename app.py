@@ -319,14 +319,27 @@ def render_site_footer(workspace: bool = False) -> None:
     )
 
 
+def _active_model_name() -> str:
+    p = settings.llm_provider
+    if p == "groq":
+        return settings.groq_model
+    if p == "gemini":
+        return settings.gemini_model
+    if p == "openrouter":
+        return settings.openrouter_model
+    if p in ("ollama", "ollama_cloud"):
+        return settings.ollama_model
+    return settings.openai_model
+
+
 def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None:
     """Render persistent top header bar inside the authenticated workspace."""
     counts = analytics.get("counts", {})
     neo4j_ok = bool(counts)
     status_label = f"Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "Neo4j Offline"
     status_cls = "ws-chip live" if neo4j_ok else "ws-chip"
-    model_name = settings.ollama_model if settings.llm_provider in ("ollama", "ollama_cloud") else settings.openai_model
-    provider_label = "Ollama Cloud" if settings.llm_provider == "ollama_cloud" or "ollama.com" in settings.ollama_base_url else settings.llm_provider.upper()
+    model_name = _active_model_name()
+    provider_label = "Ollama Cloud" if settings.llm_provider == "ollama_cloud" else settings.llm_provider.upper()
     user_label = st.session_state.get("username", DEMO_USERNAME)
     st.markdown(
         f"""
@@ -522,7 +535,7 @@ def render_login_page() -> None:
 def render_page_header(title: str, subtitle: str, analytics: dict[str, Any]) -> None:
     counts = analytics.get("counts", {})
     corpus_label = f"{counts['articles']:,} articles" if "articles" in counts else "Corpus unavailable"
-    model_name = settings.ollama_model if settings.llm_provider in ("ollama", "ollama_cloud") else settings.openai_model
+    model_name = _active_model_name()
     st.markdown(
         f"""
         <header class="page-heading">
@@ -1366,8 +1379,17 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
         except Exception:
             label = "Ollama Cloud" if is_cloud else "Ollama Local"
             llm_detail = f"{label} unreachable @ {base_url}"
+    elif settings.llm_provider == "groq":
+        llm_ok = bool(settings.groq_api_key)
+        llm_detail = f"Groq Cloud Free ({settings.groq_model})" + (" · API key ready" if llm_ok else " · Missing GROQ_API_KEY")
+    elif settings.llm_provider == "gemini":
+        llm_ok = bool(settings.gemini_api_key)
+        llm_detail = f"Google Gemini Free ({settings.gemini_model})" + (" · API key ready" if llm_ok else " · Missing GEMINI_API_KEY")
+    elif settings.llm_provider == "openrouter":
+        llm_ok = bool(settings.openrouter_api_key)
+        llm_detail = f"OpenRouter Free ({settings.openrouter_model})" + (" · API key ready" if llm_ok else " · Missing OPENROUTER_API_KEY")
     else:
-        llm_ok = bool(os.getenv("OPENAI_API_KEY"))
+        llm_ok = bool(settings.openai_api_key)
         llm_detail = f"OpenAI-compatible ({settings.openai_model})" + (" · API key set" if llm_ok else " · Missing API key")
 
     st.markdown(

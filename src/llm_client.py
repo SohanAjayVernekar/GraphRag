@@ -1,4 +1,4 @@
-"""Unified LLM client supporting Ollama Cloud, Ollama (local), and OpenAI API."""
+"""Unified LLM client supporting Groq, Gemini, OpenRouter, Ollama Cloud, Ollama (local), and OpenAI."""
 
 from __future__ import annotations
 
@@ -17,8 +17,15 @@ def _strip_think_tags(text: str) -> str:
     return cleaned.strip()
 
 
+OPENAI_COMPAT_PROVIDERS = {
+    "groq": ("https://api.groq.com/openai/v1", "groq_api_key", "groq_model", "GROQ_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "gemini_api_key", "gemini_model", "GEMINI_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "openrouter_api_key", "openrouter_model", "OPENROUTER_API_KEY"),
+}
+
+
 class LLMClient:
-    """Lightweight chat completion wrapper for Ollama and OpenAI."""
+    """Lightweight chat completion wrapper for free cloud APIs, Ollama, and OpenAI."""
 
     def __init__(
         self,
@@ -29,26 +36,37 @@ class LLMClient:
         timeout: int = 120,
     ) -> None:
         self.provider = (provider or settings.llm_provider).lower()
-        default_url = (
-            "https://ollama.com"
-            if self.provider == "ollama_cloud" and not base_url and "localhost" in settings.ollama_base_url
-            else settings.ollama_base_url
-        )
-        self.base_url = (base_url or default_url).rstrip("/")
-        if api_key is not None:
-            self.api_key = api_key
-        elif self.provider == "openai":
-            self.api_key = settings.openai_api_key
-        else:
-            self.api_key = settings.ollama_api_key
         self.timeout = timeout
 
-        if model:
-            self.model = model
+        if self.provider in OPENAI_COMPAT_PROVIDERS:
+            default_compat_url, key_attr, model_attr, _ = OPENAI_COMPAT_PROVIDERS[self.provider]
+            self.base_url = (base_url or default_compat_url).rstrip("/")
+            self.api_key = api_key if api_key is not None else getattr(settings, key_attr)
+            self.model = model or getattr(settings, model_attr)
         elif self.provider == "openai":
-            self.model = settings.openai_model
+            self.base_url = (base_url or settings.openai_base_url).rstrip("/")
+            self.api_key = api_key if api_key is not None else settings.openai_api_key
+            self.model = model or settings.openai_model
         else:
-            self.model = settings.ollama_model
+            default_url = (
+                "https://ollama.com"
+                if self.provider == "ollama_cloud" and not base_url and "localhost" in settings.ollama_base_url
+                else settings.ollama_base_url
+            )
+            self.base_url = (base_url or default_url).rstrip("/")
+            self.api_key = api_key if api_key is not None else settings.ollama_api_key
+            self.model = model or settings.ollama_model
+
+    def _openai_client(self):
+        from openai import OpenAI
+
+        if not self.api_key:
+            env_name = OPENAI_COMPAT_PROVIDERS.get(self.provider, ("", "", "", "OPENAI_API_KEY"))[3]
+            raise RuntimeError(f"{env_name} is not set.")
+        kwargs = {"api_key": self.api_key}
+        if self.base_url:
+            kwargs["base_url"] = self.base_url
+        return OpenAI(**kwargs)
 
     def _ollama_headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -68,7 +86,7 @@ class LLMClient:
         max_tokens: int = 512,
     ) -> str:
         """Send a system + user prompt and return the assistant's text response."""
-        if self.provider == "openai":
+        if self.provider == "openai" or self.provider in OPENAI_COMPAT_PROVIDERS:
             return self._chat_openai(system_prompt, user_prompt, temperature, max_tokens)
         if self.provider in ("ollama", "ollama_cloud"):
             return self._chat_ollama(system_prompt, user_prompt, temperature, max_tokens)
@@ -113,11 +131,7 @@ class LLMClient:
         temperature: float,
         max_tokens: int,
     ) -> str:
-        from openai import OpenAI
-
-        if not self.api_key:
-            raise RuntimeError("OPENAI_API_KEY is not set.")
-        client = OpenAI(api_key=self.api_key)
+        client = self._openai_client()
         response = client.chat.completions.create(
             model=self.model,
             messages=[
@@ -138,7 +152,7 @@ class LLMClient:
         max_tokens: int = 512,
     ) -> Iterator[str]:
         """Yield streamed response tokens for Ollama or OpenAI."""
-        if self.provider == "openai":
+        if self.provider == "openai" or self.provider in OPENAI_COMPAT_PROVIDERS:
             yield from self._stream_openai(system_prompt, user_prompt, temperature, max_tokens)
             return
         if self.provider in ("ollama", "ollama_cloud"):
@@ -197,11 +211,7 @@ class LLMClient:
         temperature: float,
         max_tokens: int,
     ) -> Iterator[str]:
-        from openai import OpenAI
-
-        if not self.api_key:
-            raise RuntimeError("OPENAI_API_KEY is not set.")
-        client = OpenAI(api_key=self.api_key)
+        client = self._openai_client()
         stream = client.chat.completions.create(
             model=self.model,
             messages=[
