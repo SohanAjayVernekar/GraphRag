@@ -1062,38 +1062,208 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
 
 
 def render_benchmarks_page(analytics: dict[str, Any]) -> None:
-    """Page 4: Benchmarks (1 feature: Phase 4 Metrics & Phase 3 Comparison Table)."""
+    """Page 4: Benchmarks — Floating KPIs, Bar + Radar + 3D Performance Space, and Answer Explorer."""
     render_page_header(
         "Benchmarks",
-        "Compare retrieval and answer quality across the PubMedQA evaluation set.",
+        "Compare retrieval precision, ranking quality, and answer faithfulness across the PubMedQA evaluation set.",
         analytics,
     )
-    with st.container(border=True):
-        summary_path = settings.outputs_dir / "evaluation_summary.csv"
-        comp_path = settings.outputs_dir / "comparison_10_questions.csv"
-        if summary_path.exists():
-            df = pd.read_csv(summary_path)
-            metrics = ["recall@5", "recall@10", "mrr", "rougeL", "bertscore_f1"]
-            labels = ["Recall@5", "Recall@10", "MRR", "ROUGE-L", "BERTScore F1"]
-            colors = ["#89D8C7", "#BDA6FA", "#D9F797", "#FFA8AC"]
-            fig = go.Figure()
-            for idx, (_, row) in enumerate(df.iterrows()):
-                fig.add_trace(go.Bar(name=row["label"], x=labels, y=[row[m] for m in metrics], marker_color=colors[idx % len(colors)]))
-            fig.update_layout(
-                barmode="group",
-                template="plotly_dark",
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                legend=dict(orientation="h", y=-0.15),
-                height=390,
-            )
-            st.plotly_chart(fig, use_container_width=True)
-            st.dataframe(df, use_container_width=True, hide_index=True)
-        if comp_path.exists():
-            st.subheader("Answer comparison")
-            st.dataframe(pd.read_csv(comp_path), use_container_width=True, hide_index=True)
-        if not summary_path.exists() and not comp_path.exists():
-            st.info("Run the evaluation to see benchmark results here.")
+    summary_path = settings.outputs_dir / "evaluation_summary.csv"
+    comp_path = settings.outputs_dir / "comparison_10_questions.csv"
+
+    if not summary_path.exists() and not comp_path.exists():
+        st.info("Run the evaluation to see benchmark results here.")
+        return
+
+    if summary_path.exists():
+        df = pd.read_csv(summary_path)
+        colors = ["#89D8C7", "#BDA6FA", "#D9F797", "#FFA8AC"]
+
+        # 1. Floating Winner KPI Strip
+        best_mrr_row = df.loc[df["mrr"].idxmax()]
+        best_rouge_row = df.loc[df["rougeL"].idxmax()]
+        best_bert_row = df.loc[df["bertscore_f1"].idxmax()]
+        best_hit_row = df.loc[df["hit@10"].idxmax()]
+        st.markdown(
+            f"""
+            <div class="vx-mini-grid">
+              <div class="vx-mini-tile">
+                <span class="vx-mini-badge">Peak Ranking</span>
+                <div class="vx-mini-label">Best MRR</div>
+                <div class="vx-mini-val">{best_mrr_row['mrr']:.3f}</div>
+                <div class="vx-mini-sub">{html_lib.escape(str(best_mrr_row['label'])[:28])}</div>
+              </div>
+              <div class="vx-mini-tile">
+                <span class="vx-mini-badge" style="color:#d9f797;background:rgba(217,247,151,0.12);">Peak Answer Quality</span>
+                <div class="vx-mini-label">Best ROUGE-L</div>
+                <div class="vx-mini-val">{best_rouge_row['rougeL']:.3f}</div>
+                <div class="vx-mini-sub">{html_lib.escape(str(best_rouge_row['label'])[:28])}</div>
+              </div>
+              <div class="vx-mini-tile">
+                <span class="vx-mini-badge" style="color:#89d8c7;background:rgba(137,216,199,0.12);">Semantic Fidelity</span>
+                <div class="vx-mini-label">Best BERTScore F1</div>
+                <div class="vx-mini-val">{best_bert_row['bertscore_f1']:.3f}</div>
+                <div class="vx-mini-sub">{html_lib.escape(str(best_bert_row['label'])[:28])}</div>
+              </div>
+              <div class="vx-mini-tile">
+                <span class="vx-mini-badge" style="color:#ffa8ac;background:rgba(255,168,172,0.12);">200 PubMedQA Queries</span>
+                <div class="vx-mini-label">Best Hit@10</div>
+                <div class="vx-mini-val">{best_hit_row['hit@10'] * 100:.1f}%</div>
+                <div class="vx-mini-sub">{html_lib.escape(str(best_hit_row['label'])[:28])}</div>
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.write("")
+
+        # 2. Side-by-Side Bar Chart + Radar Chart
+        ch1, ch2 = st.columns([1.35, 1.0], gap="medium")
+        with ch1:
+            with st.container(border=True):
+                st.markdown("#### Metric breakdown by pipeline")
+                metrics = ["recall@5", "recall@10", "mrr", "rougeL", "bertscore_f1"]
+                labels = ["Recall@5", "Recall@10", "MRR", "ROUGE-L", "BERTScore F1"]
+                fig = go.Figure()
+                for idx, (_, row) in enumerate(df.iterrows()):
+                    fig.add_trace(
+                        go.Bar(
+                            name=row["label"],
+                            x=labels,
+                            y=[row[m] for m in metrics],
+                            marker=dict(color=colors[idx % len(colors)], line=dict(color="#17151E", width=1)),
+                            text=[f"{row[m]:.2f}" for m in metrics],
+                            textposition="outside",
+                            textfont=dict(size=10, color="#d6cfe6"),
+                        )
+                    )
+                fig.update_layout(
+                    barmode="group",
+                    bargap=0.22,
+                    bargroupgap=0.08,
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    yaxis=dict(range=[0, 1.12], gridcolor="rgba(203,186,255,0.08)"),
+                    legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center", font=dict(size=11)),
+                    height=400,
+                    margin=dict(l=10, r=10, t=18, b=10),
+                )
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+        with ch2:
+            with st.container(border=True):
+                st.markdown("#### Multi-axis radar profile")
+                radar_metrics = ["recall@5", "recall@10", "hit@10", "mrr", "bertscore_f1"]
+                radar_labels = ["Recall@5", "Recall@10", "Hit@10", "MRR", "BERTScore"]
+                fig_radar = go.Figure()
+                for idx, (_, row) in enumerate(df.iterrows()):
+                    vals = [row[m] for m in radar_metrics] + [row[radar_metrics[0]]]
+                    fig_radar.add_trace(
+                        go.Scatterpolar(
+                            r=vals,
+                            theta=radar_labels + [radar_labels[0]],
+                            fill="toself",
+                            opacity=0.68,
+                            name=row["label"],
+                            line=dict(color=colors[idx % len(colors)], width=2.4),
+                        )
+                    )
+                fig_radar.update_layout(
+                    polar=dict(
+                        bgcolor="rgba(0,0,0,0)",
+                        radialaxis=dict(visible=True, range=[0.45, 1.02], gridcolor="rgba(203,186,255,0.14)", tickfont=dict(size=9)),
+                        angularaxis=dict(gridcolor="rgba(203,186,255,0.14)", tickfont=dict(size=11, color="#e8e4f1")),
+                    ),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center", font=dict(size=10)),
+                    height=400,
+                    margin=dict(l=28, r=28, t=22, b=10),
+                )
+                st.plotly_chart(fig_radar, use_container_width=True, config={"displayModeBar": False})
+
+        # 3. Interactive 3D Performance Space + Formatted Summary Table
+        t1, t2 = st.columns([1.0, 1.35], gap="medium")
+        with t1:
+            with st.container(border=True):
+                st.markdown("#### 3D Pipeline Trade-off Space")
+                fig3d = go.Figure(
+                    data=[
+                        go.Scatter3d(
+                            x=df["mrr"],
+                            y=df["bertscore_f1"],
+                            z=df["rougeL"],
+                            mode="markers+text",
+                            text=[lbl.split("(")[0].strip() for lbl in df["label"]],
+                            textposition="top center",
+                            textfont=dict(size=10, color="#f5f3fa"),
+                            marker=dict(
+                                size=12,
+                                color=colors[: len(df)],
+                                line=dict(color="#ffffff", width=1.2),
+                                opacity=0.95,
+                            ),
+                        )
+                    ]
+                )
+                fig3d.update_layout(
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    margin=dict(l=0, r=0, t=10, b=0),
+                    height=330,
+                    scene=dict(
+                        bgcolor="rgba(23,21,30,0.65)",
+                        xaxis=dict(title="MRR", gridcolor="rgba(203,186,255,0.16)"),
+                        yaxis=dict(title="BERTScore", gridcolor="rgba(203,186,255,0.16)"),
+                        zaxis=dict(title="ROUGE-L", gridcolor="rgba(203,186,255,0.16)"),
+                    ),
+                )
+                st.plotly_chart(fig3d, use_container_width=True, config={"displayModeBar": False})
+        with t2:
+            with st.container(border=True):
+                st.markdown("#### Detailed evaluation summary")
+                display_df = df.copy()
+                for col in ["recall@5", "recall@10", "hit@5", "hit@10", "mrr", "rougeL", "bertscore_f1"]:
+                    if col in display_df.columns:
+                        display_df[col] = display_df[col].map(lambda v: f"{float(v):.4f}")
+                st.dataframe(display_df, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "Download evaluation summary (CSV)",
+                    data=df.to_csv(index=False),
+                    file_name="graphrag_evaluation_summary.csv",
+                    mime="text/csv",
+                )
+
+    # 4. Interactive Side-by-Side Answer Comparison Explorer
+    if comp_path.exists():
+        comp_df = pd.read_csv(comp_path)
+        st.write("")
+        with st.container(border=True):
+            st.markdown("#### Interactive answer comparison (Vector-Only vs Graph-Enhanced)")
+            if {"question", "answer_no_graph", "answer_with_graph"}.issubset(comp_df.columns) and len(comp_df) > 0:
+                q_labels = [f"Q{int(r['idx'])} (PMID {r['pubid']}): {str(r['question'])[:85]}" for _, r in comp_df.iterrows()]
+                selected_idx = st.selectbox("Select an evaluated PubMedQA question", range(len(q_labels)), format_func=lambda i: q_labels[i])
+                row = comp_df.iloc[selected_idx]
+                if "gold_answer" in comp_df.columns and pd.notna(row["gold_answer"]):
+                    st.markdown(
+                        f'<div class="search-card"><div class="search-card-meta">PubMedQA Ground-Truth Reference · PMID {html_lib.escape(str(row["pubid"]))}</div>'
+                        f'<div class="search-card-body">{html_lib.escape(str(row["gold_answer"]))}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                c_vec, c_gr = st.columns(2, gap="medium")
+                with c_vec:
+                    st.markdown(
+                        f'<div class="vx-answer-panel"><b>Vector-Only Baseline</b><br>{html_lib.escape(str(row["answer_no_graph"]))}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with c_gr:
+                    st.markdown(
+                        f'<div class="vx-answer-panel" style="border-color:rgba(217,247,151,0.38);"><b>Graph-Enhanced RAG</b><br>{html_lib.escape(str(row["answer_with_graph"]))}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with st.expander("View full 10-question comparison table"):
+                    st.dataframe(comp_df, use_container_width=True, hide_index=True)
+            else:
+                st.dataframe(comp_df, use_container_width=True, hide_index=True)
 
 
 def render_umap_page(analytics: dict[str, Any]) -> None:
