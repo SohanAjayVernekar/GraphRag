@@ -23,6 +23,9 @@ def render_hero_3d_model(height_px: int = 470) -> str:
     font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
     color: #f5f3fa;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
   }}
   #stage {{
     position: relative;
@@ -49,6 +52,7 @@ def render_hero_3d_model(height_px: int = 470) -> str:
     width: 100% !important;
     height: 100% !important;
     cursor: grab;
+    touch-action: none;
     z-index: 2;
   }}
   canvas:active {{ cursor: grabbing; }}
@@ -359,7 +363,27 @@ def render_hero_3d_model(height_px: int = 470) -> str:
   }});
   renderer.domElement.addEventListener("wheel", e => {{
     e.preventDefault();
-    targetZ = Math.max(5.4, Math.min(12.5, targetZ + e.deltaY * 0.004));
+    targetZ = Math.max(5.0, Math.min(12.5, targetZ + e.deltaY * 0.004));
+  }}, {{ passive: false }});
+
+  // Two-finger pinch-to-zoom for iOS Safari / Android touch screens
+  let pinchStartDist = 0;
+  renderer.domElement.addEventListener("touchstart", e => {{
+    if (e.touches.length === 2) {{
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+    }}
+  }}, {{ passive: true }});
+  renderer.domElement.addEventListener("touchmove", e => {{
+    if (e.touches.length === 2 && pinchStartDist > 0) {{
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      targetZ = Math.max(5.0, Math.min(12.5, targetZ - (dist - pinchStartDist) * 0.015));
+      pinchStartDist = dist;
+    }}
   }}, {{ passive: false }});
 
   window.addEventListener("resize", () => {{
@@ -482,6 +506,9 @@ def render_subgraph_3d(
     font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
     color: #f5f3fa;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
   }}
   #wrap {{
     position: relative;
@@ -491,7 +518,7 @@ def render_subgraph_3d(
     overflow: hidden;
     background: radial-gradient(circle at 50% 45%, #241e33 0%, #17151e 72%);
   }}
-  canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; }}
+  canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }}
   canvas:active {{ cursor: grabbing; }}
   #tooltip {{
     position: absolute;
@@ -694,7 +721,17 @@ def render_subgraph_3d(
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2(-99, -99);
 
-  renderer.domElement.addEventListener("pointerdown", e => {{ dragging = true; lx = e.clientX; ly = e.clientY; }});
+  renderer.domElement.addEventListener("pointerdown", e => {{
+    dragging = true;
+    lx = e.clientX;
+    ly = e.clientY;
+    // Allow tap-to-inspect on iOS/Android touch devices
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    tooltip.style.left = Math.min(rect.width - 280, Math.max(10, e.clientX - rect.left + 12)) + "px";
+    tooltip.style.top = Math.min(rect.height - 90, Math.max(10, e.clientY - rect.top + 12)) + "px";
+  }});
   window.addEventListener("pointerup", () => dragging = false);
   window.addEventListener("pointermove", e => {{
     const rect = renderer.domElement.getBoundingClientRect();
@@ -713,6 +750,21 @@ def render_subgraph_3d(
   renderer.domElement.addEventListener("wheel", e => {{
     e.preventDefault();
     targetZ = Math.max(5.5, Math.min(26, targetZ + e.deltaY * 0.008));
+  }}, {{ passive: false }});
+
+  let subPinchDist = 0;
+  renderer.domElement.addEventListener("touchstart", e => {{
+    if (e.touches.length === 2) {{
+      subPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    }}
+  }}, {{ passive: true }});
+  renderer.domElement.addEventListener("touchmove", e => {{
+    if (e.touches.length === 2 && subPinchDist > 0) {{
+      e.preventDefault();
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      targetZ = Math.max(5.5, Math.min(26, targetZ - (d - subPinchDist) * 0.025));
+      subPinchDist = d;
+    }}
   }}, {{ passive: false }});
 
   let hovered = null;

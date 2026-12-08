@@ -55,6 +55,78 @@ THEME_ACCENTS = {
 }
 
 
+def inject_mobile_meta() -> None:
+    """Inject iOS Safari / Android / PWA meta tags into parent document head."""
+    components.html(
+        """
+        <script>
+        (function() {
+          const doc = window.parent && window.parent.document;
+          if (!doc || !doc.head || doc.head.dataset.iosMetaInjected) return;
+          doc.head.dataset.iosMetaInjected = "1";
+          const metas = [
+            ["viewport", "width=device-width, initial-scale=1, viewport-fit=cover"],
+            ["apple-mobile-web-app-capable", "yes"],
+            ["apple-mobile-web-app-status-bar-style", "black-translucent"],
+            ["apple-mobile-web-app-title", "GraphRAG"],
+            ["theme-color", "#100f15"]
+          ];
+          metas.forEach(([name, content]) => {
+            let el = doc.head.querySelector(`meta[name="${name}"]`);
+            if (!el) {
+              el = doc.createElement("meta");
+              el.setAttribute("name", name);
+              doc.head.appendChild(el);
+            }
+            el.setAttribute("content", content);
+          });
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
+
+def render_copy_button(text: str, label: str = "Copy answer") -> None:
+    """Render a cross-OS (including iOS Safari) copy-to-clipboard button."""
+    payload = json.dumps(text)
+    components.html(
+        f"""
+        <style>
+          body {{ margin: 0; background: transparent; font-family: system-ui, -apple-system, sans-serif; }}
+          button {{
+            width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 12px;
+            border: 1px solid rgba(203,186,255,0.35); background: #24212d; color: #f5f3fa;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+          }}
+          button:active {{ transform: scale(0.98); }}
+        </style>
+        <button id="cp">{html_lib.escape(label)}</button>
+        <script>
+        const txt = {payload};
+        document.getElementById("cp").addEventListener("click", async () => {{
+          const btn = document.getElementById("cp");
+          try {{
+            if (navigator.clipboard && navigator.clipboard.writeText) {{
+              await navigator.clipboard.writeText(txt);
+            }} else {{
+              const ta = document.createElement("textarea");
+              ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+              document.body.appendChild(ta); ta.focus(); ta.select();
+              document.execCommand("copy"); document.body.removeChild(ta);
+            }}
+            btn.textContent = "Copied ✓";
+            setTimeout(() => btn.textContent = {json.dumps(label)}, 1800);
+          }} catch (e) {{
+            btn.textContent = "Copy blocked";
+          }}
+        }});
+        </script>
+        """,
+        height=48,
+    )
+
+
 def apply_theme(public_page: bool = False) -> None:
     stylesheet = (Path(__file__).parent / "ui" / "theme.css").read_text(encoding="utf-8")
     accent_name = st.session_state.get("theme_accent", "Violet & Lime (Default)")
@@ -801,12 +873,23 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
         with st.expander(f"PubMedQA reference answer (PMID {matched_qa['pubid']})"):
             st.write(matched_qa["long_answer"])
 
-    st.download_button(
-        "Download result (JSON)",
-        data=json.dumps({"query": saved["query"], "answer": answer, "grounding": grounding, "chunks": details["chunks"]}, indent=2),
-        file_name="graphrag_result.json",
-        mime="application/json",
-    )
+    act1, act2, act3 = st.columns([1.2, 1.1, 1.1])
+    with act1:
+        st.download_button(
+            "Download result (JSON)",
+            data=json.dumps({"query": saved["query"], "answer": answer, "grounding": grounding, "chunks": details["chunks"]}, indent=2),
+            file_name="graphrag_result.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+    with act2:
+        if st.button("Bookmark answer ★", use_container_width=True):
+            bookmarks = st.session_state.setdefault("bookmarks", [])
+            if not any(b["query"] == saved["query"] for b in bookmarks):
+                bookmarks.insert(0, {"query": saved["query"], "answer": answer, "grounded_pct": ground_pct, "saved_at": time.strftime("%H:%M:%S")})
+            st.toast("Saved to Bookmarks!")
+    with act3:
+        render_copy_button(answer, "Copy answer")
 
 
 def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
@@ -1241,13 +1324,97 @@ def render_path_finder_page(analytics: dict[str, Any]) -> None:
         st.warning(f"Path finder requires a live Neo4j connection ({exc}).")
 
 
-def render_history_page(analytics: dict[str, Any]) -> None:
-    """Page 9: Session Q&A History, Comparison & Research Report Export."""
+def render_system_status_page(analytics: dict[str, Any]) -> None:
+    """Page 11: Live System Health, Cloud Readiness & Cross-OS Diagnostics."""
     render_page_header(
-        "Query history & reports",
-        "Review past questions from this session, reload any subgraph into the 3D explorer, or export a full report.",
+        "System status",
+        "Check live connectivity for Neo4j, the LLM backend, embeddings, and mobile/cross-OS readiness.",
         analytics,
     )
+    counts = analytics.get("counts", {})
+    neo4j_ok = bool(counts)
+    neo4j_ms = None
+    if neo4j_ok:
+        try:
+            t0 = time.perf_counter()
+            pipeline = get_pipeline()
+            with pipeline.driver.session(database=settings.neo4j_database) as session:
+                session.run("RETURN 1").single()
+            neo4j_ms = (time.perf_counter() - t0) * 1000
+        except Exception:
+            neo4j_ok = False
+
+    llm_ok = False
+    llm_detail = f"Provider: {settings.llm_provider}"
+    if settings.llm_provider == "ollama":
+        try:
+            import urllib.request
+
+            with urllib.request.urlopen(f"{settings.ollama_base_url.rstrip('/')}/api/tags", timeout=2.5) as resp:
+                llm_ok = resp.status == 200
+            llm_detail = f"Ollama ({settings.ollama_model}) @ {settings.ollama_base_url}"
+        except Exception:
+            llm_detail = f"Ollama unreachable @ {settings.ollama_base_url}"
+    else:
+        llm_ok = bool(os.getenv("OPENAI_API_KEY"))
+        llm_detail = f"OpenAI-compatible ({settings.openai_model})" + (" · API key set" if llm_ok else " · Missing API key")
+
+    st.markdown(
+        f"""
+        <div class="health-grid">
+          <div class="health-card">
+            <span class="health-badge {'ok' if neo4j_ok else 'warn'}">{'● Online' if neo4j_ok else '○ Offline'}</span>
+            <h3>Neo4j Knowledge Graph</h3>
+            <p>{f"Connected ({neo4j_ms:.1f} ms) · {counts.get('articles', 0):,} articles · {counts.get('entities', 0):,} entities" if neo4j_ok and neo4j_ms is not None else "Not reachable. Start Neo4j Docker or configure AuraDB URI in .env."}</p>
+          </div>
+          <div class="health-card">
+            <span class="health-badge {'ok' if llm_ok else 'warn'}">{'● Ready' if llm_ok else '○ Check config'}</span>
+            <h3>LLM Synthesis Engine</h3>
+            <p>{html_lib.escape(llm_detail)}</p>
+          </div>
+          <div class="health-card">
+            <span class="health-badge ok">● Cross-OS &amp; iOS Ready</span>
+            <h3>Web &amp; Mobile Compatibility</h3>
+            <p>Touch-enabled 3D WebGL (pinch-zoom &amp; tap-inspect), iOS Safari safe-area padding, 16px anti-zoom inputs, and Windows/macOS/Linux/iOS/Android support.</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    c1, c2 = st.columns([1, 1])
+    with c1:
+        if st.button("Refresh live graph cache  ↻", type="primary", use_container_width=True):
+            get_graph_analytics.clear()
+            st.toast("Graph cache cleared and refreshed!")
+            st.rerun()
+    with c2:
+        st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}`")
+
+
+def render_history_page(analytics: dict[str, Any]) -> None:
+    """Page 9: Session Q&A History, Bookmarks & Research Report Export."""
+    render_page_header(
+        "Query history & bookmarks",
+        "Review past questions, manage saved bookmarks, reload any subgraph into 3D, or export a research report.",
+        analytics,
+    )
+    bookmarks = st.session_state.get("bookmarks", [])
+    if bookmarks:
+        with st.expander(f"Saved Bookmarks ({len(bookmarks)})", expanded=True):
+            for b_idx, bm in enumerate(bookmarks, start=1):
+                st.markdown(
+                    f'<div class="search-card"><div class="search-card-meta">Saved {bm["saved_at"]} · {bm["grounded_pct"]}% grounded</div>'
+                    f'<div class="search-card-title">{html_lib.escape(bm["query"])}</div>'
+                    f'<div class="search-card-body">{html_lib.escape(bm["answer"][:360])}</div></div>',
+                    unsafe_allow_html=True,
+                )
+            st.download_button(
+                "Export bookmarks (JSON)",
+                data=json.dumps(bookmarks, indent=2),
+                file_name="graphrag_bookmarks.json",
+                mime="application/json",
+            )
     history = st.session_state.get("query_history", [])
     if not history:
         with st.container(border=True):
@@ -1338,6 +1505,7 @@ def main() -> None:
 
     public_page = not st.session_state["authenticated"]
     apply_theme(public_page)
+    inject_mobile_meta()
     if public_page:
         if st.session_state["auth_stage"] == "login":
             render_login_page()
@@ -1356,6 +1524,7 @@ def main() -> None:
         "Semantic map": render_umap_page,
         "Add a paper": render_ingest_page,
         "Query history": render_history_page,
+        "System status": render_system_status_page,
     }
 
     page_names = list(pages.keys())
@@ -1385,6 +1554,17 @@ def main() -> None:
 
     analytics = get_graph_analytics()
     render_workspace_header(page, analytics)
+    # Mobile/iOS-friendly quick page switcher so touch users never need to hunt for the sidebar
+    quick_choice = st.selectbox(
+        "Quick navigate",
+        options=page_names,
+        index=page_names.index(page),
+        label_visibility="collapsed",
+        key="mobile_quick_nav",
+    )
+    if quick_choice != page:
+        st.session_state["nav_page"] = quick_choice
+        st.rerun()
     pages[page](analytics)
     render_site_footer(workspace=True)
 
