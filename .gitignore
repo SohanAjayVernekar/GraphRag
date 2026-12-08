@@ -1,0 +1,17 @@
+# Virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# Large downloaded data & generated artifacts
+data/
+*.jsonl
+*.parquet
+models/
+outputs/
+!outputs/.gitkeep

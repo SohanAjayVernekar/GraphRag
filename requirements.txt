@@ -1,0 +1,42 @@
+# Core Data & Embeddings
+datasets>=2.18.0,<4.0.0
+pyarrow>=14.0.0,<19.0.0
+sentence-transformers>=2.6.0
+torch>=2.1.0
+numpy>=1.24.0,<2.0.0
+pandas>=2.0.0
+tqdm>=4.66.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+
+# Phase 1: Chunking & Clustering & Visualization
+hdbscan>=0.8.33
+scikit-learn>=1.3.0
+umap-learn>=0.5.5
+matplotlib>=3.8.0
+plotly>=5.18.0
+nltk>=3.8.1
+
+# Phase 2: Neo4j & Biomedical NER
+neo4j>=5.18.0
+spacy>=3.7.0,<3.8.0
+scispacy>=0.5.4
+
+# Phase 3: LLM Integration
+openai>=1.14.0
+
+# Phase 4: Evaluation & Notebooks
+rouge-score>=0.1.2
+bert-score>=0.3.13
+nbformat>=5.9.0
+jupyter>=1.0.0
+ipykernel>=6.29.0
+
+# Phase 5: Interactive Demo & Graph Visualization
+streamlit>=1.32.0
+pyvis>=0.3.2
+networkx>=3.2.0
+pypdf>=4.0.0
+
+# Testing
+pytest>=8.0.0
