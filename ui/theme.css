@@ -11,6 +11,15 @@
     --lift: 0 14px 36px -22px #000c;
 }
 
+html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+    scroll-behavior: smooth;
+}
+.section-flash {
+    border-color: var(--lime) !important;
+    box-shadow: 0 0 0 2px rgba(217, 247, 151, 0.35), 0 20px 44px -18px rgba(217, 247, 151, 0.35) !important;
+    transition: border-color 300ms ease, box-shadow 300ms ease;
+}
+
 .stApp {
     color: var(--text);
     background:

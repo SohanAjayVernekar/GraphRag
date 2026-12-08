@@ -233,6 +233,34 @@ def render_cover_page() -> None:
         """,
         unsafe_allow_html=True,
     )
+    components.html(
+        """
+        <script>
+        (function() {
+          const doc = window.parent && window.parent.document;
+          if (!doc) return;
+          const bindNav = () => {
+            doc.querySelectorAll('.masthead nav a[href^="#"]').forEach(link => {
+              if (link.dataset.boundScroll) return;
+              link.dataset.boundScroll = "1";
+              link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const id = link.getAttribute('href').slice(1);
+                const target = doc.getElementById(id);
+                if (!target) return;
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.classList.add('section-flash');
+                setTimeout(() => target.classList.remove('section-flash'), 1200);
+              });
+            });
+          };
+          bindNav();
+          setTimeout(bindNav, 350);
+        })();
+        </script>
+        """,
+        height=0,
+    )
 
 
 def render_login_page() -> None:
