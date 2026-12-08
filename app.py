@@ -630,9 +630,9 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
     with hero_r:
         preview_sub = analytics.get("preview_subgraph", {"nodes": [], "edges": []})
         if preview_sub.get("nodes"):
-            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=315), height=322, scrolling=False)
+            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=400), height=408, scrolling=False)
         else:
-            components.html(render_hero_3d_model(height_px=315), height=322, scrolling=False)
+            components.html(render_hero_3d_model(height_px=400), height=408, scrolling=False)
 
     st.write("")
 
@@ -693,7 +693,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                 )
                 fig.update_layout(
                     margin=dict(l=8, r=8, t=12, b=8),
-                    height=320,
+                    height=390,
                     legend=dict(orientation="h", y=-0.05, x=0.5, xanchor="center"),
                     paper_bgcolor="rgba(0,0,0,0)",
                     font=dict(color="#E8E4F1"),
@@ -743,7 +743,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                     plot_bgcolor="rgba(0,0,0,0)",
                     legend=dict(orientation="h", y=-0.20),
                     yaxis=dict(range=[0.50, 1.03]),
-                    height=320,
+                    height=390,
                     margin=dict(l=12, r=12, t=20, b=12),
                 )
                 st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
@@ -795,7 +795,7 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
             "Research question",
             placeholder="How does metformin affect AMPK signaling?",
             key="research_question",
-            height=100,
+            height=130,
         )
 
         def select_sample() -> None:
@@ -1020,9 +1020,9 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
 
         if subgraph.get("nodes"):
             if graph_view == "3D Interactive":
-                components.html(render_subgraph_3d(subgraph, ENTITY_COLORS, height_px=540), height=548, scrolling=False)
+                components.html(render_subgraph_3d(subgraph, ENTITY_COLORS, height_px=680), height=688, scrolling=False)
             else:
-                components.html(render_pyvis_subgraph(subgraph, height_px=520), height=530, scrolling=False)
+                components.html(render_pyvis_subgraph(subgraph, height_px=660), height=670, scrolling=False)
         else:
             st.info("No graph nodes available.")
 
@@ -1146,7 +1146,7 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                     plot_bgcolor="rgba(0,0,0,0)",
                     yaxis=dict(range=[0, 1.12], gridcolor="rgba(203,186,255,0.08)"),
                     legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center", font=dict(size=11)),
-                    height=400,
+                    height=460,
                     margin=dict(l=10, r=10, t=18, b=10),
                 )
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
@@ -1177,7 +1177,7 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                     ),
                     paper_bgcolor="rgba(0,0,0,0)",
                     legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center", font=dict(size=10)),
-                    height=400,
+                    height=460,
                     margin=dict(l=28, r=28, t=22, b=10),
                 )
                 st.plotly_chart(fig_radar, use_container_width=True, config={"displayModeBar": False})
@@ -1209,7 +1209,7 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                 fig3d.update_layout(
                     paper_bgcolor="rgba(0,0,0,0)",
                     margin=dict(l=0, r=0, t=10, b=0),
-                    height=330,
+                    height=420,
                     scene=dict(
                         bgcolor="rgba(23,21,30,0.65)",
                         xaxis=dict(title="MRR", gridcolor="rgba(203,186,255,0.16)"),
@@ -1277,7 +1277,7 @@ def render_umap_page(analytics: dict[str, Any]) -> None:
         html_path = settings.outputs_dir / "semantic_chunks_umap.html"
         png_path = settings.outputs_dir / "semantic_chunks_umap.png"
         if html_path.exists():
-            components.html(html_path.read_text(encoding="utf-8"), height=650, scrolling=True)
+            components.html(html_path.read_text(encoding="utf-8"), height=780, scrolling=True)
         elif png_path.exists():
             st.image(str(png_path), use_container_width=True)
         else:
@@ -1294,7 +1294,7 @@ def render_ingest_page(analytics: dict[str, Any]) -> None:
     with st.container(border=True):
         uploaded = st.file_uploader("Upload a PDF or TXT paper/abstract", type=["pdf", "txt"])
         doc_title = st.text_input("Document Title", placeholder="e.g., Role of AMPK in Metformin-Mediated Tumor Suppression")
-        pasted_text = st.text_area("Or paste abstract / paper text directly:", height=210)
+        pasted_text = st.text_area("Or paste abstract / paper text directly:", height=280)
 
         if st.button("Add paper to graph  →", type="primary"):
             from src.ingest import extract_text_from_pdf_bytes, ingest_document_to_neo4j
@@ -1460,7 +1460,7 @@ def render_cypher_lab_page(analytics: dict[str, Any]) -> None:
 
     with st.container(border=True):
         preset_choice = st.selectbox("Choose a biomedical Cypher template", list(presets.keys()))
-        cypher_text = st.text_area("Read-only Cypher query", value=presets[preset_choice], height=130)
+        cypher_text = st.text_area("Read-only Cypher query", value=presets[preset_choice], height=170)
         run_cypher = st.button("Run Cypher query  →", type="primary")
 
     if run_cypher:
@@ -1574,7 +1574,7 @@ def render_path_finder_page(analytics: dict[str, Any]) -> None:
             {"source": p_nodes[i]["id"], "target": p_nodes[i + 1]["id"], "label": p_rels[i]}
             for i in range(len(p_rels))
         ]
-        components.html(render_subgraph_3d({"nodes": sub_nodes, "edges": sub_edges}, ENTITY_COLORS, height_px=420), height=428, scrolling=False)
+        components.html(render_subgraph_3d({"nodes": sub_nodes, "edges": sub_edges}, ENTITY_COLORS, height_px=540), height=548, scrolling=False)
 
         # Supporting passages along the bridge
         chunks_in_path = [n for n in p_nodes if "Chunk" in n["labels"] and n["text"]]
