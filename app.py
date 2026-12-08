@@ -595,44 +595,45 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
         + counts.get("semantic_similar", 0)
     )
 
-    # Interactive 3D Overview Hero Banner (Left: Quick Actions + Live Telemetry, Right: Live 3D Subgraph)
-    hero_l, hero_r = st.columns([1.05, 1.2], gap="medium")
+    # Interactive 3D Overview Hero Banner (Left: Unified Card + Actions, Right: Centered 3D Subgraph)
+    hero_l, hero_r = st.columns([1.0, 1.25], gap="medium")
     with hero_l:
-        st.markdown(
-            f"""
-            <div class="overview-hero-card">
-              <span class="eyebrow"><i aria-hidden="true"></i>Live Biomedical Knowledge Graph</span>
-              <h2>Interactive <em>3D PubMed</em> intelligence at a glance.</h2>
-              <p>Orbit live Neo4j connections on the right, or jump directly into multi-hop Q&amp;A,
-              shortest-path concept discovery, and Cypher analytics.</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        b1, b2 = st.columns(2, gap="small")
-        with b1:
-            if st.button("Ask GraphRAG  →", type="primary", use_container_width=True, key="ov_ask"):
-                st.session_state["nav_page"] = "Ask Graph"
-                st.rerun()
-        with b2:
-            if st.button("Full 3D Explorer  ✦", use_container_width=True, key="ov_3d"):
-                st.session_state["nav_page"] = "Knowledge graph"
-                st.rerun()
-        b3, b4 = st.columns(2, gap="small")
-        with b3:
-            if st.button("Concept Path Finder", use_container_width=True, key="ov_path"):
-                st.session_state["nav_page"] = "Concept path finder"
-                st.rerun()
-        with b4:
-            if st.button("Entity & Paper Search", use_container_width=True, key="ov_search"):
-                st.session_state["nav_page"] = "Entity & paper search"
-                st.rerun()
+        with st.container(border=True):
+            st.markdown(
+                """
+                <div class="overview-hero-inner">
+                  <span class="eyebrow"><i aria-hidden="true"></i>Live Biomedical Knowledge Graph</span>
+                  <h2>Interactive <em>3D PubMed</em> intelligence at a glance.</h2>
+                  <p>Orbit live Neo4j connections on the right, or jump directly into multi-hop Q&amp;A,
+                  shortest-path concept discovery, and Cypher analytics.</p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            b1, b2 = st.columns(2, gap="small")
+            with b1:
+                if st.button("Ask GraphRAG  →", type="primary", use_container_width=True, key="ov_ask"):
+                    st.session_state["nav_page"] = "Ask Graph"
+                    st.rerun()
+            with b2:
+                if st.button("Full 3D Explorer  ✦", use_container_width=True, key="ov_3d"):
+                    st.session_state["nav_page"] = "Knowledge graph"
+                    st.rerun()
+            b3, b4 = st.columns(2, gap="small")
+            with b3:
+                if st.button("Concept Path Finder", use_container_width=True, key="ov_path"):
+                    st.session_state["nav_page"] = "Concept path finder"
+                    st.rerun()
+            with b4:
+                if st.button("Entity & Paper Search", use_container_width=True, key="ov_search"):
+                    st.session_state["nav_page"] = "Entity & paper search"
+                    st.rerun()
     with hero_r:
         preview_sub = analytics.get("preview_subgraph", {"nodes": [], "edges": []})
         if preview_sub.get("nodes"):
-            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=400), height=408, scrolling=False)
+            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=380), height=388, scrolling=False)
         else:
-            components.html(render_hero_3d_model(height_px=400), height=408, scrolling=False)
+            components.html(render_hero_3d_model(height_px=380), height=388, scrolling=False)
 
     st.write("")
 

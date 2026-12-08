@@ -514,9 +514,10 @@ def render_subgraph_3d(
     position: relative;
     width: 100%;
     height: 100%;
-    border-radius: 16px;
+    border-radius: 20px;
+    border: 1px solid rgba(203, 186, 255, 0.22);
     overflow: hidden;
-    background: radial-gradient(circle at 50% 45%, #241e33 0%, #17151e 72%);
+    background: radial-gradient(circle at 50% 48%, #272038 0%, #17151e 74%);
   }}
   canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }}
   canvas:active {{ cursor: grabbing; }}
@@ -669,6 +670,18 @@ def render_subgraph_3d(
     }}
   }}
 
+  // Re-center graph centroid to (0,0,0) and auto-fit camera distance so nodes never clip edges
+  const centroid = new THREE.Vector3();
+  for (const n of nodes) centroid.add(n.pos);
+  centroid.divideScalar(Math.max(nodes.length, 1));
+  let maxRadius = 2.5;
+  for (const n of nodes) {{
+    n.pos.sub(centroid);
+    maxRadius = Math.max(maxRadius, n.pos.length());
+  }}
+  const fitZ = Math.max(9.5, maxRadius * 2.65);
+  camera.position.set(0, 0.5, fitZ);
+
   // Build 3D node meshes
   const boxGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
   const sphereGeo = new THREE.SphereGeometry(0.28, 20, 20);
@@ -717,7 +730,7 @@ def render_subgraph_3d(
   // Camera orbit & raycasting hover
   let dragging = false, lx = 0, ly = 0;
   let targetRotY = 0, targetRotX = 0.2;
-  let targetZ = 13.5;
+  let targetZ = fitZ;
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2(-99, -99);
 
