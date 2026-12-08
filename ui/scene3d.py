@@ -60,16 +60,16 @@ def render_hero_3d_model(height_px: int = 470) -> str:
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 12px;
+    padding: 7px 14px;
     border-radius: 999px;
-    background: rgba(24, 22, 32, 0.72);
-    border: 1px solid rgba(203, 186, 255, 0.28);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(18, 16, 26, 0.64);
+    border: 1px solid rgba(203, 186, 255, 0.22);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     font-size: 11px;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: #e9e4f5;
-    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.65);
     pointer-events: none;
   }}
   .hud-chip .dot {{
@@ -79,19 +79,9 @@ def render_hero_3d_model(height_px: int = 470) -> str:
     box-shadow: 0 0 10px currentColor;
     animation: pulse-dot 2.2s ease-in-out infinite;
   }}
-  .chip-1 {{ top: 18px; left: 18px; animation: float-a 5.4s ease-in-out infinite; }}
-  .chip-2 {{ top: 22px; right: 18px; animation: float-b 6.2s ease-in-out infinite; }}
-  .chip-3 {{ bottom: 20px; left: 20px; animation: float-b 5.8s ease-in-out infinite; }}
-  .chip-4 {{ bottom: 20px; right: 20px; animation: float-a 6.6s ease-in-out infinite; color: #b9b3c8; }}
+  .chip-live {{ top: 20px; right: 20px; }}
+  .chip-hint {{ bottom: 18px; left: 50%; transform: translateX(-50%); color: #b9b3c8; }}
 
-  @keyframes float-a {{
-    0%, 100% {{ transform: translateY(0px) translateX(0px); }}
-    50% {{ transform: translateY(-7px) translateX(3px); }}
-  }}
-  @keyframes float-b {{
-    0%, 100% {{ transform: translateY(0px) translateX(0px); }}
-    50% {{ transform: translateY(6px) translateX(-4px); }}
-  }}
   @keyframes pulse-dot {{
     0%, 100% {{ opacity: 1; transform: scale(1); }}
     50% {{ opacity: 0.45; transform: scale(1.35); }}
@@ -100,10 +90,8 @@ def render_hero_3d_model(height_px: int = 470) -> str:
 </head>
 <body>
 <div id="stage">
-  <div class="hud-chip chip-1"><span class="dot" style="color:#D9F797;background:#D9F797"></span>3D KNOWLEDGE GRAPH</div>
-  <div class="hud-chip chip-2"><span class="dot" style="color:#C6B2FF;background:#C6B2FF"></span>71,291 ENTITIES</div>
-  <div class="hud-chip chip-3"><span class="dot" style="color:#89D8C7;background:#89D8C7"></span>MULTI-HOP GDS</div>
-  <div class="hud-chip chip-4">Drag to orbit · Scroll to zoom</div>
+  <div class="hud-chip chip-live"><span class="dot" style="color:#D9F797;background:#D9F797"></span>LIVE 3D GRAPH</div>
+  <div class="hud-chip chip-hint">Drag to orbit · Scroll to zoom</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -201,7 +189,7 @@ def render_hero_3d_model(height_px: int = 470) -> str:
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(44, W / H, 0.1, 100);
-  camera.position.set(0, 0.4, 8.6);
+  camera.position.set(0, 0.25, 7.2);
 
   // Lights
   scene.add(new THREE.AmbientLight(0xd8ccf5, 0.75));
@@ -349,7 +337,7 @@ def render_hero_3d_model(height_px: int = 470) -> str:
   let prevX = 0, prevY = 0;
   let targetRotY = 0, targetRotX = 0.22;
   let velY = 0.0038, velX = 0;
-  let targetZ = 8.6;
+  let targetZ = 7.2;
 
   renderer.domElement.addEventListener("pointerdown", e => {{
     isDragging = true;

@@ -48,8 +48,18 @@ BRAND = (
 )
 
 
+THEME_ACCENTS = {
+    "Violet & Lime (Default)": ("#cbbaff", "#d9f797"),
+    "Cyan & Emerald": ("#7dd3fc", "#6ee7b7"),
+    "Coral & Amber": ("#fda4af", "#fcd34d"),
+}
+
+
 def apply_theme(public_page: bool = False) -> None:
     stylesheet = (Path(__file__).parent / "ui" / "theme.css").read_text(encoding="utf-8")
+    accent_name = st.session_state.get("theme_accent", "Violet & Lime (Default)")
+    primary_acc, secondary_acc = THEME_ACCENTS.get(accent_name, ("#cbbaff", "#d9f797"))
+    stylesheet += f"\n:root {{ --violet: {primary_acc}; --lime: {secondary_acc}; }}\n"
     if public_page:
         stylesheet += """
         [data-testid="stSidebar"], [data-testid="stHeader"],
@@ -177,6 +187,92 @@ def render_pyvis_subgraph(subgraph: dict[str, Any], height_px: int = 520) -> str
     return html_content.replace("</head>", dark_patch, 1)
 
 
+def render_site_footer(workspace: bool = False) -> None:
+    """Render a structured multi-column footer on both cover and workspace pages."""
+    nav_links = (
+        """
+        <li>Overview &amp; Telemetry</li>
+        <li>Ask GraphRAG (Multi-Hop)</li>
+        <li>3D Knowledge Graph Explorer</li>
+        <li>Entity &amp; Paper Search</li>
+        <li>Cypher Graph Lab</li>
+        """
+        if workspace
+        else """
+        <li><a href="#corpus" target="_self">Reference Corpus</a></li>
+        <li><a href="#architecture" target="_self">5-Phase Architecture</a></li>
+        <li><a href="#methods" target="_self">Workspace Features</a></li>
+        """
+    )
+    st.markdown(
+        f"""
+        <footer class="site-footer">
+          <div class="footer-grid">
+            <div class="footer-col">
+              {BRAND}
+              <p>A 5-phase biomedical Retrieval-Augmented Generation platform combining semantic chunking,
+              SciSpacy NER, Neo4j Graph Data Science, and interactive 3D subgraph exploration.</p>
+            </div>
+            <div class="footer-col">
+              <h4>Explore</h4>
+              <ul>{nav_links}</ul>
+            </div>
+            <div class="footer-col">
+              <h4>Core Stack</h4>
+              <ul>
+                <li>Neo4j 5.26 + APOC + GDS</li>
+                <li>SciSpacy (en_core_sci_sm)</li>
+                <li>all-MiniLM-L6-v2 Embeddings</li>
+                <li>Ollama / OpenAI Synthesis</li>
+                <li>Three.js WebGL &amp; PyVis</li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h4>Project</h4>
+              <ul>
+                <li><a href="https://github.com/SohanAjayVernekar/GraphRag" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a></li>
+                <li>PubMed + PubMedQA Dataset</li>
+                <li>5,000 Abstracts · 71,291 Entities</li>
+                <li>MIT Open Research License</li>
+              </ul>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <span>© 2026 GraphRAG · Scientific Literature Explorer</span>
+            <span>Built with Streamlit · Neo4j · Three.js</span>
+          </div>
+        </footer>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None:
+    """Render persistent top header bar inside the authenticated workspace."""
+    counts = analytics.get("counts", {})
+    neo4j_ok = bool(counts)
+    status_label = f"Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "Neo4j Offline"
+    status_cls = "ws-chip live" if neo4j_ok else "ws-chip"
+    model_name = settings.ollama_model if settings.llm_provider == "ollama" else settings.openai_model
+    user_label = st.session_state.get("username", DEMO_USERNAME)
+    st.markdown(
+        f"""
+        <header class="ws-topbar">
+          <div class="ws-topbar-left">
+            {BRAND}
+            <span class="ws-chip">{html_lib.escape(active_page)}</span>
+          </div>
+          <div class="ws-topbar-right">
+            <span class="{status_cls}">{status_label}</span>
+            <span class="ws-chip">LLM · {html_lib.escape(model_name)}</span>
+            <span class="ws-chip">User · {html_lib.escape(user_label)}</span>
+          </div>
+        </header>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_cover_page() -> None:
     st.markdown(
         f"""
@@ -184,32 +280,46 @@ def render_cover_page() -> None:
           {BRAND}
           <nav aria-label="On this page">
             <a href="#corpus" target="_self">Corpus</a>
-            <a href="#methods" target="_self">Methods</a>
+            <a href="#architecture" target="_self">Architecture</a>
+            <a href="#methods" target="_self">Features</a>
           </nav>
+          <span class="masthead-status"><i aria-hidden="true"></i>PubMed · Neo4j · 3D</span>
         </header>
         """,
         unsafe_allow_html=True,
     )
-    copy, illustration = st.columns([1.05, 1], gap="large")
+    copy, illustration = st.columns([1.05, 1.15], gap="large")
     with copy:
         st.markdown(
             """
             <div class="hero-copy">
               <div class="eyebrow"><i aria-hidden="true"></i>Scientific literature explorer</div>
               <h1>Explore the<br><em>PubMed graph.</em></h1>
-              <p>Ask a biomedical question and follow the evidence through articles,
-              passages, and the concepts that connect them.</p>
+              <p>Ask a biomedical question and trace grounded evidence across 5,000 PubMed abstracts,
+              semantic passages, and 71,291 interconnected biomedical entities.</p>
+              <div class="hero-tags">
+                <span>Semantic Chunking</span>
+                <span>Neo4j Knowledge Graph</span>
+                <span>GDS PageRank</span>
+                <span>3D Explorer</span>
+              </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Open workspace  →", type="primary"):
-            st.session_state["auth_stage"] = "login"
-            st.rerun()
+        cta1, cta2 = st.columns([1, 1], gap="small")
+        with cta1:
+            if st.button("Open workspace  →", type="primary", use_container_width=True):
+                st.session_state["auth_stage"] = "login"
+                st.rerun()
+        with cta2:
+            if st.button("Instant demo  ✦", use_container_width=True):
+                st.session_state["authenticated"] = True
+                st.session_state["username"] = DEMO_USERNAME
+                st.session_state["auth_stage"] = "app"
+                st.rerun()
     with illustration:
-        st.markdown('<div class="hero-3d-shell">', unsafe_allow_html=True)
-        components.html(render_hero_3d_model(height_px=460), height=468, scrolling=False)
-        st.markdown("</div>", unsafe_allow_html=True)
+        components.html(render_hero_3d_model(height_px=600), height=606, scrolling=False)
 
     st.markdown(
         """
@@ -219,20 +329,58 @@ def render_cover_page() -> None:
           <div><strong>12,034</strong><span>Semantic chunks</span></div>
           <div><strong>71,291</strong><span>Biomedical entities</span></div>
         </section>
+        <section id="architecture" class="phase-section">
+          <h2>5-Phase GraphRAG Architecture</h2>
+          <p class="phase-sub">End-to-end biomedical retrieval pipeline from raw PubMed abstracts to centrality-reranked multi-hop answers.</p>
+          <div class="phase-grid">
+            <div class="phase-card">
+              <span class="phase-badge">Phase 01</span>
+              <h3>Semantic Chunking</h3>
+              <p>Sentence-boundary merging and HDBSCAN + Agglomerative clustering over 384-dim MiniLM embeddings.</p>
+            </div>
+            <div class="phase-card">
+              <span class="phase-badge">Phase 02</span>
+              <h3>Neo4j Knowledge Graph</h3>
+              <p>SciSpacy biomedical NER extracts 71K+ entities linked via MENTIONS, HAS_CHUNK, and cosine &gt;0.85 edges.</p>
+            </div>
+            <div class="phase-card">
+              <span class="phase-badge">Phase 03</span>
+              <h3>Multi-Hop Retrieval</h3>
+              <p>Vector seed search expanded up to depth ≤ 2 across shared entities and cross-paper semantic bridges.</p>
+            </div>
+            <div class="phase-card">
+              <span class="phase-badge">Phase 04</span>
+              <h3>Benchmark Evaluation</h3>
+              <p>Measured on 200 PubMedQA questions with Recall@K, Hit@K, MRR, ROUGE-L, and BERTScore F1.</p>
+            </div>
+            <div class="phase-card">
+              <span class="phase-badge">Phase 05</span>
+              <h3>GDS &amp; 3D Explorer</h3>
+              <p>Query decomposition, GDS PageRank/Betweenness re-ranking, Cypher Lab, and interactive 3D subgraphs.</p>
+            </div>
+          </div>
+        </section>
         <section id="methods" class="methods">
           <h2>Inside the workspace</h2>
           <div class="method-grid">
-            <article><i class="method-icon layers" aria-hidden="true"></i>
-              <h3>Semantic search</h3><p>Find passages by keyword and meaning across the PubMed corpus.</p></article>
-            <article><i class="method-icon links" aria-hidden="true"></i>
-              <h3>Knowledge graph</h3><p>Trace connections between papers, passages, and biomedical entities.</p></article>
-            <article><i class="method-icon bars" aria-hidden="true"></i>
-              <h3>Benchmarks</h3><p>Compare retrieval and answer quality across graph and vector pipelines.</p></article>
+            <article><span class="method-num">01</span><i class="method-icon layers" aria-hidden="true"></i>
+              <h3>Ask GraphRAG</h3><p>Stream grounded biomedical answers with multi-hop evidence, query decomposition, and vector-vs-graph comparison.</p></article>
+            <article><span class="method-num">02</span><i class="method-icon links" aria-hidden="true"></i>
+              <h3>3D &amp; 2D Knowledge Graph</h3><p>Orbit live Neo4j subgraphs in interactive Three.js 3D or 2D PyVis with animated multi-hop reasoning paths.</p></article>
+            <article><span class="method-num">03</span><i class="method-icon bars" aria-hidden="true"></i>
+              <h3>Entity &amp; Paper Search</h3><p>Search 71,291 typed biomedical entities and 5,000 PubMed abstracts, and launch questions directly from any concept.</p></article>
+            <article><span class="method-num">04</span><i class="method-icon layers" aria-hidden="true"></i>
+              <h3>Cypher Graph Lab</h3><p>Run safe read-only Cypher queries directly against Neo4j with biomedical templates and one-click CSV export.</p></article>
+            <article><span class="method-num">05</span><i class="method-icon bars" aria-hidden="true"></i>
+              <h3>Benchmarks &amp; Semantic Map</h3><p>Inspect Phase 4 PubMedQA evaluation charts and explore interactive UMAP topic clusters across passages.</p></article>
+            <article><span class="method-num">06</span><i class="method-icon links" aria-hidden="true"></i>
+              <h3>Live Ingestion &amp; History</h3><p>Upload new PDF/TXT papers straight into Neo4j and export your full session Q&amp;A history as Markdown or JSON.</p></article>
           </div>
         </section>
         """,
         unsafe_allow_html=True,
     )
+    render_site_footer(workspace=False)
     components.html(
         """
         <script>
@@ -240,7 +388,7 @@ def render_cover_page() -> None:
           const doc = window.parent && window.parent.document;
           if (!doc) return;
           const bindNav = () => {
-            doc.querySelectorAll('.masthead nav a[href^="#"]').forEach(link => {
+            doc.querySelectorAll('.masthead nav a[href^="#"], .site-footer a[href^="#"]').forEach(link => {
               if (link.dataset.boundScroll) return;
               link.dataset.boundScroll = "1";
               link.addEventListener('click', (e) => {
@@ -295,6 +443,7 @@ def render_login_page() -> None:
         if st.button("← Back to explorer", use_container_width=True):
             st.session_state["auth_stage"] = "cover"
             st.rerun()
+    render_site_footer(workspace=False)
 
 
 def render_page_header(title: str, subtitle: str, analytics: dict[str, Any]) -> None:
@@ -456,6 +605,20 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
     qa_lookup = {item["question"]: item for item in sample_items}
 
     with st.container(border=True):
+        st.caption("Quick biomedical prompts:")
+        quick_prompts = [
+            "How does metformin affect AMPK signaling?",
+            "Do mitochondria play a role in programmed cell death?",
+            "What connects chronic inflammation to insulin resistance?",
+            "How does p53 regulate tumor suppression and apoptosis?",
+        ]
+        qcols = st.columns(4, gap="small")
+        for idx, qp in enumerate(quick_prompts):
+            with qcols[idx]:
+                if st.button(qp[:34] + ("…" if len(qp) > 34 else ""), key=f"qp_{idx}", use_container_width=True):
+                    st.session_state["research_question"] = qp
+                    st.rerun()
+
         query = st.text_area(
             "Research question",
             placeholder="How does metformin affect AMPK signaling?",
@@ -554,6 +717,23 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
                 "streamed_once": not compare_mode,
             }
         )
+        history = st.session_state.setdefault("query_history", [])
+        history.insert(
+            0,
+            {
+                "timestamp": time.strftime("%H:%M:%S"),
+                "query": cleaned_query,
+                "mode": retrieval_mode,
+                "t_ret": round(t_ret, 2),
+                "t_gen": round(t_gen, 2),
+                "grounded_pct": int(round(grounding["grounded_ratio"] * 100)),
+                "nodes": len(details["subgraph"]["nodes"]),
+                "edges": len(details["subgraph"]["edges"]),
+                "chunks_count": len(details["chunks"]),
+                "answer": answer,
+                "result_snapshot": dict(st.session_state["last_result"]),
+            },
+        )
     elif "last_result" in st.session_state:
         st.session_state["last_result"]["streamed_once"] = False
 
@@ -577,6 +757,21 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
             st.markdown(f'<div class="vx-answer-panel"><b>Graph-Enhanced RAG</b><br>{html_lib.escape(answer)}</div>', unsafe_allow_html=True)
     elif not saved.get("streamed_once"):
         st.markdown(f'<div class="vx-answer-panel"><b>Synthesized Answer</b><br>{html_lib.escape(answer)}</div>', unsafe_allow_html=True)
+
+    st.markdown(
+        f"""
+        <div class="ground-meter">
+          <div class="ground-meter-head">
+            <span>Evidence Groundedness Score</span>
+            <b>{ground_pct}% verified against retrieved PubMed passages</b>
+          </div>
+          <div class="ground-meter-track">
+            <div class="ground-meter-fill" style="width:{min(max(ground_pct, 4), 100)}%;"></div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.markdown(
         f"""
@@ -777,6 +972,364 @@ def render_ingest_page(analytics: dict[str, Any]) -> None:
             st.json(summary)
 
 
+def render_search_page(analytics: dict[str, Any]) -> None:
+    """Page 7: Entity & Paper Explorer (live Neo4j search across entities and PubMed abstracts)."""
+    render_page_header(
+        "Entity & paper search",
+        "Search across 71,291 biomedical entities and 5,000 PubMed abstracts directly in Neo4j.",
+        analytics,
+    )
+    tab_ent, tab_art = st.tabs(["Biomedical Entities", "PubMed Articles"])
+
+    with tab_ent:
+        with st.container(border=True):
+            c1, c2, c3 = st.columns([2.2, 1.3, 0.8])
+            with c1:
+                ent_query = st.text_input("Search entity name", placeholder="e.g., metformin, mitochondria, cancer, p53")
+            with c2:
+                ent_type = st.selectbox("Entity type", ["All types"] + list(ENTITY_COLORS.keys()))
+            with c3:
+                ent_limit = st.selectbox("Max results", [10, 25, 50], index=0)
+
+        try:
+            pipeline = get_pipeline()
+            with pipeline.driver.session(database=settings.neo4j_database) as session:
+                rows = [
+                    dict(r)
+                    for r in session.run(
+                        """
+                        MATCH (e:Entity)<-[:MENTIONS]-(c:Chunk)
+                        WHERE ($q = '' OR toLower(e.name) CONTAINS toLower($q))
+                          AND ($etype = 'All types' OR coalesce(e.type, 'Biomedical Concept') = $etype)
+                        WITH e, count(DISTINCT c) AS mentions
+                        ORDER BY mentions DESC
+                        LIMIT $limit
+                        RETURN e.name AS name, coalesce(e.type, 'Biomedical Concept') AS type, mentions
+                        """,
+                        q=ent_query.strip(),
+                        etype=ent_type,
+                        limit=int(ent_limit),
+                    )
+                ]
+            if rows:
+                for row in rows:
+                    col_info, col_btn = st.columns([4.2, 1.2])
+                    color = ENTITY_COLORS.get(row["type"], "#B5B0C3")
+                    with col_info:
+                        st.markdown(
+                            f"""
+                            <div class="search-card">
+                              <div class="search-card-meta" style="color:{color}">{html_lib.escape(row['type'])} · {row['mentions']} mentioning chunks</div>
+                              <div class="search-card-title">{html_lib.escape(row['name'])}</div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with col_btn:
+                        st.write("")
+                        if st.button("Ask graph →", key=f"ask_ent_{row['name']}", use_container_width=True):
+                            st.session_state["research_question"] = f"What is the biomedical role and clinical evidence regarding {row['name']}?"
+                            st.session_state["nav_page"] = "Ask Graph"
+                            st.rerun()
+            else:
+                st.info("No matching entities found. Try a shorter biomedical keyword.")
+        except Exception as exc:
+            st.warning(f"Neo4j search is currently unavailable ({exc}). Start Neo4j to browse live entities.")
+
+    with tab_art:
+        with st.container(border=True):
+            art_query = st.text_input("Search article titles or passages", placeholder="e.g., apoptosis, insulin resistance, randomized")
+            art_limit = st.slider("Articles to show", min_value=5, max_value=30, value=10)
+        try:
+            pipeline = get_pipeline()
+            with pipeline.driver.session(database=settings.neo4j_database) as session:
+                art_rows = [
+                    dict(r)
+                    for r in session.run(
+                        """
+                        MATCH (a:Article)-[:HAS_CHUNK]->(c:Chunk)
+                        WHERE ($q = '' OR toLower(coalesce(a.title, '')) CONTAINS toLower($q) OR toLower(c.text) CONTAINS toLower($q))
+                        WITH a, collect(c.text)[0] AS snippet, count(c) AS chunk_cnt
+                        RETURN a.article_id AS article_id, coalesce(a.title, a.article_id) AS title,
+                               coalesce(a.source, 'pubmed') AS source, chunk_cnt, snippet
+                        LIMIT $limit
+                        """,
+                        q=art_query.strip(),
+                        limit=int(art_limit),
+                    )
+                ]
+            if art_rows:
+                for art in art_rows:
+                    snippet = str(art.get("snippet") or "")[:280]
+                    st.markdown(
+                        f"""
+                        <div class="search-card">
+                          <div class="search-card-meta">PMID / ID: {html_lib.escape(str(art['article_id']))} · {html_lib.escape(str(art['source']))} · {art['chunk_cnt']} chunks</div>
+                          <div class="search-card-title">{html_lib.escape(str(art['title']))}</div>
+                          <div class="search-card-body">{html_lib.escape(snippet)}...</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+            else:
+                st.info("No matching articles found.")
+        except Exception as exc:
+            st.warning(f"Neo4j article search unavailable ({exc}).")
+
+
+def render_cypher_lab_page(analytics: dict[str, Any]) -> None:
+    """Page 8: Read-only Neo4j Cypher Query Studio with biomedical templates."""
+    render_page_header(
+        "Cypher graph lab",
+        "Run safe, read-only Cypher queries directly against the PubMed knowledge graph and export results.",
+        analytics,
+    )
+    presets = {
+        "Top 15 most-connected entities": (
+            "MATCH (e:Entity)<-[:MENTIONS]-(c:Chunk)\n"
+            "RETURN e.name AS entity, coalesce(e.type, 'Biomedical Concept') AS type, count(c) AS chunks\n"
+            "ORDER BY chunks DESC LIMIT 15"
+        ),
+        "Strongest cross-paper semantic bridges": (
+            "MATCH (c1:Chunk)-[r:SEMANTIC_SIMILAR]->(c2:Chunk)\n"
+            "WHERE c1.article_id <> c2.article_id\n"
+            "RETURN c1.article_id AS article_a, c2.article_id AS article_b, round(r.score, 4) AS cosine_sim\n"
+            "ORDER BY r.score DESC LIMIT 20"
+        ),
+        "Drug & Disease co-mentions in same passage": (
+            "MATCH (d:Entity {type: 'Drug/Compound'})<-[:MENTIONS]-(c:Chunk)-[:MENTIONS]->(dis:Entity {type: 'Disease/Condition'})\n"
+            "RETURN d.name AS drug, dis.name AS disease, count(DISTINCT c) AS co_mentions\n"
+            "ORDER BY co_mentions DESC LIMIT 20"
+        ),
+        "Graph schema counts by label": (
+            "CALL db.labels() YIELD label\n"
+            "RETURN label ORDER BY label"
+        ),
+    }
+
+    with st.container(border=True):
+        preset_choice = st.selectbox("Choose a biomedical Cypher template", list(presets.keys()))
+        cypher_text = st.text_area("Read-only Cypher query", value=presets[preset_choice], height=130)
+        run_cypher = st.button("Run Cypher query  →", type="primary")
+
+    if run_cypher:
+        upper_q = cypher_text.upper()
+        forbidden = ("DELETE ", "DETACH ", "CREATE ", "MERGE ", "SET ", "REMOVE ", "DROP ", "LOAD CSV")
+        if any(tok in upper_q for tok in forbidden):
+            st.error("Write operations are disabled in Cypher Graph Lab. Please run read-only MATCH / RETURN queries.")
+            return
+        try:
+            pipeline = get_pipeline()
+            t0 = time.perf_counter()
+            with pipeline.driver.session(database=settings.neo4j_database) as session:
+                records = [dict(r) for r in session.run(cypher_text)]
+            elapsed = (time.perf_counter() - t0) * 1000
+            st.success(f"Returned **{len(records)}** rows in **{elapsed:.1f} ms**.")
+            if records:
+                df = pd.DataFrame(records)
+                st.dataframe(df, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "Download results (CSV)",
+                    data=df.to_csv(index=False),
+                    file_name="cypher_lab_results.csv",
+                    mime="text/csv",
+                )
+            else:
+                st.info("Query executed successfully and returned 0 rows.")
+        except Exception as exc:
+            st.error(f"Cypher execution error: {exc}")
+
+
+def render_path_finder_page(analytics: dict[str, Any]) -> None:
+    """Page 10: Biomedical Concept Shortest-Path & Hidden Bridge Discovery."""
+    render_page_header(
+        "Concept path finder",
+        "Discover hidden multi-hop biomedical links between any two entities across separate PubMed papers.",
+        analytics,
+    )
+    with st.container(border=True):
+        c1, c2, c3 = st.columns([2, 2, 1])
+        with c1:
+            source_ent = st.text_input("Source entity", value="mitochondria", placeholder="e.g., metformin, mitochondria, p53")
+        with c2:
+            target_ent = st.text_input("Target entity", value="apoptosis", placeholder="e.g., cancer, apoptosis, insulin")
+        with c3:
+            max_hops = st.selectbox("Max hops", options=[2, 4, 6], index=1)
+        find_btn = st.button("Find shortest path  →", type="primary")
+
+    if not find_btn:
+        st.caption("Tip: Try pairs like **mitochondria → apoptosis**, **insulin → inflammation**, or **metformin → cancer**.")
+        return
+
+    if not source_ent.strip() or not target_ent.strip():
+        st.warning("Enter both a source and a target biomedical concept.")
+        return
+
+    try:
+        pipeline = get_pipeline()
+        with pipeline.driver.session(database=settings.neo4j_database) as session:
+            record = session.run(
+                f"""
+                MATCH (a:Entity) WHERE toLower(a.name) CONTAINS toLower($src)
+                WITH a LIMIT 1
+                MATCH (b:Entity) WHERE toLower(b.name) CONTAINS toLower($dst) AND a <> b
+                WITH a, b LIMIT 1
+                MATCH p = shortestPath((a)-[*1..{int(max_hops)}]-(b))
+                RETURN [n IN nodes(p) | {{
+                    id: elementId(n),
+                    labels: labels(n),
+                    name: coalesce(n.name, n.title, n.chunk_id, 'Node'),
+                    text: coalesce(n.text, ''),
+                    article_id: coalesce(n.article_id, ''),
+                    entity_type: coalesce(n.type, 'Biomedical Concept')
+                }}] AS path_nodes,
+                [r IN relationships(p) | type(r)] AS path_rels
+                """,
+                src=source_ent.strip(),
+                dst=target_ent.strip(),
+            ).single()
+
+        if not record or not record["path_nodes"]:
+            st.info(f"No path found within {max_hops} hops between **{source_ent}** and **{target_ent}**. Try increasing max hops or broader terms.")
+            return
+
+        p_nodes = record["path_nodes"]
+        p_rels = record["path_rels"]
+        st.success(f"Discovered a **{len(p_rels)}-hop biomedical bridge** connecting **{p_nodes[0]['name']}** to **{p_nodes[-1]['name']}**!")
+
+        # Build chain visualization cards
+        chain_html = ['<div class="bridge-chain">']
+        for i, node in enumerate(p_nodes):
+            lbl = node["labels"][0] if node["labels"] else "Node"
+            chain_html.append(
+                f'<div class="bridge-node"><span class="bridge-tag">{html_lib.escape(lbl)}</span>'
+                f'<strong>{html_lib.escape(str(node["name"])[:48])}</strong></div>'
+            )
+            if i < len(p_rels):
+                chain_html.append(f'<div class="bridge-arrow">─[{html_lib.escape(p_rels[i])}]→</div>')
+        chain_html.append("</div>")
+        st.markdown("".join(chain_html), unsafe_allow_html=True)
+
+        # Render 3D subgraph of this exact bridge
+        sub_nodes = []
+        for n in p_nodes:
+            grp = n["labels"][0] if n["labels"] else "Entity"
+            sub_nodes.append({
+                "id": n["id"],
+                "label": str(n["name"])[:38],
+                "title": n["text"][:200] if n["text"] else str(n["name"]),
+                "group": grp,
+                "entity_type": n["entity_type"],
+            })
+        sub_edges = [
+            {"source": p_nodes[i]["id"], "target": p_nodes[i + 1]["id"], "label": p_rels[i]}
+            for i in range(len(p_rels))
+        ]
+        components.html(render_subgraph_3d({"nodes": sub_nodes, "edges": sub_edges}, ENTITY_COLORS, height_px=420), height=428, scrolling=False)
+
+        # Supporting passages along the bridge
+        chunks_in_path = [n for n in p_nodes if "Chunk" in n["labels"] and n["text"]]
+        if chunks_in_path:
+            st.markdown("#### Supporting PubMed Passages on this Path")
+            for ch in chunks_in_path:
+                st.markdown(
+                    f'<div class="search-card"><div class="search-card-meta">Article {html_lib.escape(str(ch["article_id"]))}</div>'
+                    f'<div class="search-card-body">{html_lib.escape(ch["text"])}</div></div>',
+                    unsafe_allow_html=True,
+                )
+    except Exception as exc:
+        st.warning(f"Path finder requires a live Neo4j connection ({exc}).")
+
+
+def render_history_page(analytics: dict[str, Any]) -> None:
+    """Page 9: Session Q&A History, Comparison & Research Report Export."""
+    render_page_header(
+        "Query history & reports",
+        "Review past questions from this session, reload any subgraph into the 3D explorer, or export a full report.",
+        analytics,
+    )
+    history = st.session_state.get("query_history", [])
+    if not history:
+        with st.container(border=True):
+            st.info("No questions asked in this session yet. Head to **Ask Graph** to run your first biomedical query.")
+            if st.button("Go to Ask Graph  →", type="primary"):
+                st.session_state["nav_page"] = "Ask Graph"
+                st.rerun()
+        return
+
+    avg_ground = sum(h["grounded_pct"] for h in history) / len(history)
+    avg_ret = sum(h["t_ret"] for h in history) / len(history)
+    st.markdown(
+        f"""
+        <div class="ground-meter">
+          <div class="ground-meter-head">
+            <span>Evidence Groundedness Score</span>
+            <b>{ground_pct}% verified against retrieved PubMed passages</b>
+          </div>
+          <div class="ground-meter-track">
+            <div class="ground-meter-fill" style="width:{min(max(ground_pct, 4), 100)}%;"></div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        f"""
+        <div class="vx-seg-bar">
+          <div class="vx-seg"><div class="vx-seg-lbl">Session Queries</div><div class="vx-seg-val">{len(history)}</div></div>
+          <div class="vx-seg"><div class="vx-seg-lbl">Avg Groundedness</div><div class="vx-seg-val">{avg_ground:.0f}%</div></div>
+          <div class="vx-seg"><div class="vx-seg-lbl">Avg Retrieval</div><div class="vx-seg-val">{avg_ret:.2f}s</div></div>
+          <div class="vx-seg"><div class="vx-seg-lbl">Total Evidence</div><div class="vx-seg-val">{sum(h['chunks_count'] for h in history)}</div></div>
+          <div class="vx-seg"><div class="vx-seg-lbl">Latest Run</div><div class="vx-seg-val">{history[0]['timestamp']}</div></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.write("")
+
+    md_lines = ["# GraphRAG Research Session Report\n"]
+    for idx, item in enumerate(history, start=1):
+        md_lines.append(
+            f"## {idx}. {item['query']}\n"
+            f"- **Time:** {item['timestamp']} | **Pipeline:** {item['mode']} | **Groundedness:** {item['grounded_pct']}%\n\n"
+            f"{item['answer']}\n"
+        )
+        with st.expander(
+            f"[{item['timestamp']}] {item['query']} — {item['grounded_pct']}% grounded · {item['nodes']} nodes",
+            expanded=(idx == 1),
+        ):
+            st.markdown(f'<div class="vx-answer-panel">{html_lib.escape(item["answer"]).replace(chr(10), "<br>")}</div>', unsafe_allow_html=True)
+            st.caption(f"Pipeline: {item['mode']} · Retrieval: {item['t_ret']}s · Generation: {item['t_gen']}s · {item['chunks_count']} chunks")
+            if st.button("Inspect subgraph in 3D  →", key=f"reload_hist_{idx}"):
+                st.session_state["last_result"] = item["result_snapshot"]
+                st.session_state["nav_page"] = "Knowledge graph"
+                st.rerun()
+
+    exp_col1, exp_col2, exp_col3 = st.columns([1, 1, 1])
+    with exp_col1:
+        st.download_button(
+            "Export report (Markdown)",
+            data="\n".join(md_lines),
+            file_name="graphrag_session_report.md",
+            mime="text/markdown",
+            use_container_width=True,
+        )
+    with exp_col2:
+        clean_export = [{k: v for k, v in h.items() if k != "result_snapshot"} for h in history]
+        st.download_button(
+            "Export history (JSON)",
+            data=json.dumps(clean_export, indent=2),
+            file_name="graphrag_session_history.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+    with exp_col3:
+        if st.button("Clear session history", use_container_width=True):
+            st.session_state["query_history"] = []
+            st.rerun()
+
+
 def main() -> None:
     if "authenticated" not in st.session_state:
         st.session_state["authenticated"] = False
@@ -796,22 +1349,44 @@ def main() -> None:
         "Overview": render_overview_page,
         "Ask Graph": render_ask_page,
         "Knowledge graph": render_knowledge_graph_page,
+        "Concept path finder": render_path_finder_page,
+        "Entity & paper search": render_search_page,
+        "Cypher graph lab": render_cypher_lab_page,
         "Benchmarks": render_benchmarks_page,
         "Semantic map": render_umap_page,
         "Add a paper": render_ingest_page,
+        "Query history": render_history_page,
     }
+
+    page_names = list(pages.keys())
+    if "nav_page" not in st.session_state or st.session_state["nav_page"] not in pages:
+        st.session_state["nav_page"] = page_names[0]
 
     with st.sidebar:
         st.markdown(BRAND, unsafe_allow_html=True)
-        page = st.radio("Workspace", options=list(pages))
+        page = st.radio(
+            "Workspace",
+            options=page_names,
+            index=page_names.index(st.session_state["nav_page"]),
+            key="workspace_nav_radio",
+        )
+        st.session_state["nav_page"] = page
         st.divider()
+        st.selectbox(
+            "Theme accent",
+            options=list(THEME_ACCENTS.keys()),
+            key="theme_accent",
+        )
         st.caption(f"Signed in as **{st.session_state.get('username', DEMO_USERNAME)}**")
         if st.button("Sign out", use_container_width=True):
             st.session_state["authenticated"] = False
             st.session_state["auth_stage"] = "cover"
             st.rerun()
 
-    pages[page](get_graph_analytics())
+    analytics = get_graph_analytics()
+    render_workspace_header(page, analytics)
+    pages[page](analytics)
+    render_site_footer(workspace=True)
 
 
 if __name__ == "__main__":
