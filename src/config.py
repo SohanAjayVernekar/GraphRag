@@ -60,7 +60,7 @@ class Settings:
     openai_base_url: str = _get_env("OPENAI_BASE_URL", "")
     openai_model: str = _get_env("OPENAI_MODEL", "gpt-4o-mini")
     groq_api_key: str = _get_env("GROQ_API_KEY", "")
-    groq_model: str = _get_env("GROQ_MODEL", "llama-3.3-70b-versatile")
+    groq_model: str = _get_env("GROQ_MODEL", "qwen/qwen3.8-27b")
     gemini_api_key: str = _get_env("GEMINI_API_KEY", "")
     gemini_model: str = _get_env("GEMINI_MODEL", "gemini-2.5-flash")
     openrouter_api_key: str = _get_env("OPENROUTER_API_KEY", "")
