@@ -16,6 +16,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from src.config import settings
+from ui.scene3d import render_hero_3d_model, render_subgraph_3d
 
 if TYPE_CHECKING:
     from rag_pipeline import GraphRAGPipeline
@@ -206,15 +207,9 @@ def render_cover_page() -> None:
             st.session_state["auth_stage"] = "login"
             st.rerun()
     with illustration:
-        st.markdown(
-            """
-            <div class="specimen" aria-hidden="true">
-              <span class="register top"></span><span class="register bottom"></span>
-              <img src="app/static/graph-field.jpg" alt="" width="1000" height="1000">
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="hero-3d-shell">', unsafe_allow_html=True)
+        components.html(render_hero_3d_model(height_px=460), height=468, scrolling=False)
+        st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown(
         """
@@ -603,13 +598,25 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
     reasoning_paths = saved["details"].get("reasoning_paths", []) if saved else []
 
     with st.container(border=True):
-        if saved:
-            st.caption(f"Showing subgraph for last query: **{saved['query']}**")
-        else:
-            st.caption("Sample PubMedQA graph. Ask a question in **Ask Graph** to see the connections behind your answer.")
+        cap_col, mode_col = st.columns([1.8, 1])
+        with cap_col:
+            if saved:
+                st.caption(f"Showing subgraph for last query: **{saved['query']}**")
+            else:
+                st.caption("Sample PubMedQA graph. Ask a question in **Ask Graph** to see the connections behind your answer.")
+        with mode_col:
+            graph_view = st.radio(
+                "Graph view",
+                options=["3D Interactive", "2D PyVis"],
+                horizontal=True,
+                label_visibility="collapsed",
+            )
 
         if subgraph.get("nodes"):
-            components.html(render_pyvis_subgraph(subgraph, height_px=520), height=530, scrolling=False)
+            if graph_view == "3D Interactive":
+                components.html(render_subgraph_3d(subgraph, ENTITY_COLORS, height_px=540), height=548, scrolling=False)
+            else:
+                components.html(render_pyvis_subgraph(subgraph, height_px=520), height=530, scrolling=False)
         else:
             st.info("No graph nodes available.")
 
