@@ -141,18 +141,29 @@ def apply_theme(public_page: bool = False) -> None:
 
 
 @st.cache_resource
+def get_neo4j_driver():
+    """Lightweight cached Neo4j driver (instant startup, no PyTorch model load)."""
+    from neo4j import GraphDatabase
+
+    return GraphDatabase.driver(
+        settings.neo4j_uri,
+        auth=(settings.neo4j_user, settings.neo4j_password),
+    )
+
+
+@st.cache_resource
 def get_pipeline() -> GraphRAGPipeline:
     from rag_pipeline import GraphRAGPipeline
 
     return GraphRAGPipeline()
 
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=600)
 def get_graph_analytics() -> dict[str, Any]:
-    """Fetch live Neo4j counts, entity type breakdown, and a default preview subgraph."""
+    """Fetch live Neo4j counts, entity type breakdown, and a default preview subgraph without loading PyTorch."""
     try:
-        pipeline = get_pipeline()
-        with pipeline.driver.session(database=settings.neo4j_database) as session:
+        driver = get_neo4j_driver()
+        with driver.session(database=settings.neo4j_database) as session:
             counts = dict(
                 session.run(
                     """
@@ -173,21 +184,39 @@ def get_graph_analytics() -> dict[str, Any]:
                     "MATCH (e:Entity) RETURN coalesce(e.type, 'Biomedical Concept') AS type, count(*) AS cnt ORDER BY cnt DESC"
                 )
             ]
-            preview_rows = [
-                r["cid"]
-                for r in session.run(
-                    "MATCH (a:Article {source: 'pubmed_qa'})-[:HAS_CHUNK]->(c:Chunk) RETURN c.chunk_id AS cid LIMIT 6"
+            sub_rows = list(
+                session.run(
+                    """
+                    MATCH (a:Article {source: 'pubmed_qa'})-[:HAS_CHUNK]->(c:Chunk)
+                    WITH a, c LIMIT 6
+                    OPTIONAL MATCH (c)-[:MENTIONS]->(e:Entity)
+                    WITH a, c, collect(DISTINCT {name: e.name, type: coalesce(e.type, 'Biomedical Concept')})[..7] AS ents
+                    RETURN a.article_id AS aid, coalesce(a.title, a.article_id) AS title,
+                           c.chunk_id AS cid, left(coalesce(c.text, ''), 180) AS snippet, ents
+                    """
                 )
-            ]
-        preview_subgraph = (
-            pipeline.fetch_subgraph(preview_rows, max_entities_per_chunk=7)
-            if preview_rows
-            else {"nodes": [], "edges": []}
-        )
+            )
+        nodes_map: dict[str, dict[str, Any]] = {}
+        edges: list[dict[str, Any]] = []
+        for r in sub_rows:
+            a_id = f"art:{r['aid']}"
+            c_id = f"chk:{r['cid']}"
+            nodes_map.setdefault(a_id, {"id": a_id, "label": str(r["title"])[:32], "title": str(r["title"]), "group": "Article"})
+            nodes_map.setdefault(c_id, {"id": c_id, "label": str(r["cid"])[:24], "title": str(r["snippet"]), "group": "Chunk"})
+            edges.append({"source": a_id, "target": c_id, "label": "HAS_CHUNK"})
+            for ent in r["ents"] or []:
+                if not ent.get("name"):
+                    continue
+                e_id = f"ent:{ent['name']}"
+                nodes_map.setdefault(
+                    e_id,
+                    {"id": e_id, "label": str(ent["name"]), "title": f"{ent['name']} ({ent['type']})", "group": "Entity", "entity_type": ent["type"]},
+                )
+                edges.append({"source": c_id, "target": e_id, "label": "MENTIONS"})
         return {
             "counts": counts,
             "entity_types": entity_types,
-            "preview_subgraph": preview_subgraph,
+            "preview_subgraph": {"nodes": list(nodes_map.values()), "edges": edges},
         }
     except Exception:
         return {"counts": {}, "entity_types": [], "preview_subgraph": {"nodes": [], "edges": []}}
@@ -1089,8 +1118,7 @@ def render_search_page(analytics: dict[str, Any]) -> None:
                 ent_limit = st.selectbox("Max results", [10, 25, 50], index=0)
 
         try:
-            pipeline = get_pipeline()
-            with pipeline.driver.session(database=settings.neo4j_database) as session:
+            with get_neo4j_driver().session(database=settings.neo4j_database) as session:
                 rows = [
                     dict(r)
                     for r in session.run(
@@ -1138,8 +1166,7 @@ def render_search_page(analytics: dict[str, Any]) -> None:
             art_query = st.text_input("Search article titles or passages", placeholder="e.g., apoptosis, insulin resistance, randomized")
             art_limit = st.slider("Articles to show", min_value=5, max_value=30, value=10)
         try:
-            pipeline = get_pipeline()
-            with pipeline.driver.session(database=settings.neo4j_database) as session:
+            with get_neo4j_driver().session(database=settings.neo4j_database) as session:
                 art_rows = [
                     dict(r)
                     for r in session.run(
@@ -1216,9 +1243,8 @@ def render_cypher_lab_page(analytics: dict[str, Any]) -> None:
             st.error("Write operations are disabled in Cypher Graph Lab. Please run read-only MATCH / RETURN queries.")
             return
         try:
-            pipeline = get_pipeline()
             t0 = time.perf_counter()
-            with pipeline.driver.session(database=settings.neo4j_database) as session:
+            with get_neo4j_driver().session(database=settings.neo4j_database) as session:
                 records = [dict(r) for r in session.run(cypher_text)]
             elapsed = (time.perf_counter() - t0) * 1000
             st.success(f"Returned **{len(records)}** rows in **{elapsed:.1f} ms**.")
@@ -1263,8 +1289,7 @@ def render_path_finder_page(analytics: dict[str, Any]) -> None:
         return
 
     try:
-        pipeline = get_pipeline()
-        with pipeline.driver.session(database=settings.neo4j_database) as session:
+        with get_neo4j_driver().session(database=settings.neo4j_database) as session:
             record = session.run(
                 f"""
                 MATCH (a:Entity) WHERE toLower(a.name) CONTAINS toLower($src)
@@ -1351,8 +1376,7 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
     if neo4j_ok:
         try:
             t0 = time.perf_counter()
-            pipeline = get_pipeline()
-            with pipeline.driver.session(database=settings.neo4j_database) as session:
+            with get_neo4j_driver().session(database=settings.neo4j_database) as session:
                 session.run("RETURN 1").single()
             neo4j_ms = (time.perf_counter() - t0) * 1000
         except Exception:
@@ -1564,15 +1588,29 @@ def main() -> None:
     if "nav_page" not in st.session_state or st.session_state["nav_page"] not in pages:
         st.session_state["nav_page"] = page_names[0]
 
+    # Keep sidebar radio and mobile quick-nav perfectly in sync (no fighting reruns!)
+    current_page = st.session_state["nav_page"]
+    st.session_state["workspace_nav_radio"] = current_page
+    st.session_state["mobile_quick_nav"] = current_page
+
+    def _on_sidebar_nav() -> None:
+        chosen = st.session_state["workspace_nav_radio"]
+        st.session_state["nav_page"] = chosen
+        st.session_state["mobile_quick_nav"] = chosen
+
+    def _on_quick_nav() -> None:
+        chosen = st.session_state["mobile_quick_nav"]
+        st.session_state["nav_page"] = chosen
+        st.session_state["workspace_nav_radio"] = chosen
+
     with st.sidebar:
         st.markdown(BRAND, unsafe_allow_html=True)
-        page = st.radio(
+        st.radio(
             "Workspace",
             options=page_names,
-            index=page_names.index(st.session_state["nav_page"]),
             key="workspace_nav_radio",
+            on_change=_on_sidebar_nav,
         )
-        st.session_state["nav_page"] = page
         st.divider()
         st.selectbox(
             "Theme accent",
@@ -1585,19 +1623,16 @@ def main() -> None:
             st.session_state["auth_stage"] = "cover"
             st.rerun()
 
+    page = st.session_state["nav_page"]
     analytics = get_graph_analytics()
     render_workspace_header(page, analytics)
-    # Mobile/iOS-friendly quick page switcher so touch users never need to hunt for the sidebar
-    quick_choice = st.selectbox(
+    st.selectbox(
         "Quick navigate",
         options=page_names,
-        index=page_names.index(page),
         label_visibility="collapsed",
         key="mobile_quick_nav",
+        on_change=_on_quick_nav,
     )
-    if quick_choice != page:
-        st.session_state["nav_page"] = quick_choice
-        st.rerun()
     pages[page](analytics)
     render_site_footer(workspace=True)
 
