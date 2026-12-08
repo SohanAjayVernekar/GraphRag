@@ -562,6 +562,28 @@ def render_subgraph_3d(
   }}
   #legend span {{ display: inline-flex; align-items: center; gap: 5px; }}
   #legend i {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; }}
+  #controls {{
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    display: flex;
+    gap: 6px;
+    z-index: 12;
+  }}
+  #controls button {{
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(203, 186, 255, 0.28);
+    background: rgba(20, 18, 28, 0.82);
+    color: #e9e4f5;
+    font: 600 10.5px/1 "IBM Plex Mono", Consolas, monospace;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+  }}
+  #controls button.active {{
+    border-color: rgba(217, 247, 151, 0.55);
+    color: #D9F797;
+  }}
   #hint {{
     position: absolute;
     right: 14px;
@@ -578,13 +600,19 @@ def render_subgraph_3d(
 </head>
 <body>
 <div id="wrap">
-  <div id="hint">Drag to rotate 3D · Scroll to zoom · Hover nodes</div>
+  <div id="controls">
+    <button id="btnLabels" class="active">Labels: ON</button>
+    <button id="btnSpin" class="active">Orbit: ON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div id="hint">Drag to orbit · Scroll/Pinch zoom · Tap/Hover nodes</div>
   <div id="legend">
     <span><i style="background:#C6B2FF"></i>Article</span>
     <span><i style="background:#D9F797"></i>Chunk</span>
-    <span><i style="background:#89D8C7"></i>Drug</span>
+    <span><i style="background:#BDA6FA"></i>Gene/Protein</span>
     <span><i style="background:#FFA8AC"></i>Disease</span>
-    <span><i style="background:#EFCA85"></i>Assay</span>
+    <span><i style="background:#89D8C7"></i>Drug</span>
+    <span><i style="background:#C8E98D"></i>Cell/Anatomy</span>
   </div>
   <div id="tooltip"></div>
 </div>
@@ -682,50 +710,155 @@ def render_subgraph_3d(
   const fitZ = Math.max(9.5, maxRadius * 2.65);
   camera.position.set(0, 0.5, fitZ);
 
-  // Build 3D node meshes
-  const boxGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
-  const sphereGeo = new THREE.SphereGeometry(0.28, 20, 20);
-  const octaGeo = new THREE.OctahedronGeometry(0.23, 0);
+  // Compute node degree for Knowledge Graph hub sizing
+  const degMap = new Map(nodes.map(n => [n.id, 0]));
+  for (const e of edges) {{
+    degMap.set(e.source.id, (degMap.get(e.source.id) || 0) + 1);
+    degMap.set(e.target.id, (degMap.get(e.target.id) || 0) + 1);
+  }}
+
+  // Helper: crisp high-DPI floating 3D label pill
+  function makeLabelSprite(text, accentHex, isHub) {{
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const fontSize = isHub ? 26 : 22;
+    ctx.font = `600 ${{fontSize}}px "IBM Plex Mono", "Segoe UI", sans-serif`;
+    const shortTxt = text.length > 24 ? text.slice(0, 22) + "…" : text;
+    const tw = Math.ceil(ctx.measureText(shortTxt).width);
+    const padX = 16, padY = 8;
+    canvas.width = tw + padX * 2;
+    canvas.height = fontSize + padY * 2 + 4;
+    ctx.font = `600 ${{fontSize}}px "IBM Plex Mono", "Segoe UI", sans-serif`;
+    ctx.fillStyle = "rgba(18, 16, 26, 0.86)";
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 2.5;
+    const r = canvas.height / 2;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, r);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f5f3fa";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(shortTxt, canvas.width / 2, canvas.height / 2 + 1);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({{ map: tex, transparent: true, depthTest: false }}));
+    const scale = isHub ? 0.011 : 0.009;
+    sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
+    return sprite;
+  }}
+
+  // Helper: soft glowing aura behind each node
+  function makeGlowSprite(hexColor, size) {{
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    const gctx = c.getContext("2d");
+    const grad = gctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, hexColor);
+    grad.addColorStop(0.35, hexColor + "66");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 128, 128);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({{ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }}));
+    sp.scale.set(size, size, 1);
+    return sp;
+  }}
+
+  // Build 3D Knowledge Graph node spheres + glow halos + floating text labels
+  const sphereGeo = new THREE.SphereGeometry(1, 24, 24);
   const pickables = [];
+  const labelSprites = [];
 
   nodes.forEach((n, idx) => {{
-    const geo = n.group === "Article" ? boxGeo : (n.group === "Chunk" ? sphereGeo : octaGeo);
+    const deg = degMap.get(n.id) || 1;
+    const isHub = deg >= 3 || n.group === "Article";
+    const radius = n.group === "Article"
+      ? 0.38
+      : (n.group === "Chunk" ? 0.24 : Math.min(0.42, 0.20 + deg * 0.04));
+
     const mat = new THREE.MeshStandardMaterial({{
       color: n.color,
       emissive: n.color,
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
-      metalness: 0.2
+      emissiveIntensity: isHub ? 0.72 : 0.52,
+      roughness: 0.22,
+      metalness: 0.18
     }});
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(sphereGeo, mat);
     mesh.position.copy(n.pos);
-    mesh.userData = {{ node: n, baseY: n.pos.y, phase: idx * 0.6 }};
+    mesh.scale.setScalar(radius);
+    mesh.userData = {{ node: n, baseScale: radius, phase: idx * 0.6 }};
     root.add(mesh);
     pickables.push(mesh);
+
+    const glow = makeGlowSprite(n.color, radius * 5.2);
+    glow.position.copy(n.pos);
+    root.add(glow);
+
+    const lbl = makeLabelSprite(n.label, n.color, isHub);
+    lbl.position.set(n.pos.x, n.pos.y + radius + 0.34, n.pos.z);
+    root.add(lbl);
+    labelSprites.push(lbl);
   }});
 
-  // Build edges
-  const eCoords = [];
+  // Build color-coded relationship edges (HAS_CHUNK=violet, MENTIONS=mint, SEMANTIC_SIMILAR=lime)
+  const edgeColorsByType = {{
+    "HAS_CHUNK": 0x9b82e8,
+    "MENTIONS": 0x6ec7b8,
+    "SEMANTIC_SIMILAR": 0xd9f797
+  }};
+  const edgeBuckets = new Map();
   for (const e of edges) {{
-    eCoords.push(e.source.pos.x, e.source.pos.y, e.source.pos.z, e.target.pos.x, e.target.pos.y, e.target.pos.z);
+    const col = edgeColorsByType[e.label] || 0x8f82b0;
+    if (!edgeBuckets.has(col)) edgeBuckets.set(col, []);
+    edgeBuckets.get(col).push(
+      e.source.pos.x, e.source.pos.y, e.source.pos.z,
+      e.target.pos.x, e.target.pos.y, e.target.pos.z
+    );
   }}
-  const edgeGeo = new THREE.BufferGeometry();
-  edgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(eCoords, 3));
-  root.add(new THREE.LineSegments(
-    edgeGeo,
-    new THREE.LineBasicMaterial({{ color: 0x8f82b0, transparent: true, opacity: 0.36 }})
-  ));
+  edgeBuckets.forEach((coords, col) => {{
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(coords, 3));
+    root.add(new THREE.LineSegments(
+      g,
+      new THREE.LineBasicMaterial({{ color: col, transparent: true, opacity: 0.48 }})
+    ));
+  }});
 
   // Travelling edge pulses
-  const pulseCount = Math.min(28, edges.length);
+  const pulseCount = Math.min(34, edges.length);
   const pulseMeshes = [];
-  const pGeo = new THREE.SphereGeometry(0.055, 10, 10);
+  const pGeo = new THREE.SphereGeometry(0.06, 10, 10);
   for (let k = 0; k < pulseCount; k++) {{
     const edge = edges[Math.floor((k / Math.max(pulseCount, 1)) * edges.length)];
-    const mesh = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({{ color: k % 2 === 0 ? 0xd9f797 : 0xc6b2ff }}));
+    const pCol = edgeColorsByType[edge.label] || 0xd9f797;
+    const mesh = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({{ color: pCol }}));
     root.add(mesh);
-    pulseMeshes.push({{ mesh, edge, t: Math.random(), speed: 0.25 + Math.random() * 0.45 }});
+    pulseMeshes.push({{ mesh, edge, t: Math.random(), speed: 0.25 + Math.random() * 0.42 }});
   }}
+
+  // HUD toggle controls (Labels, Orbit, Reset)
+  let showLabels = true;
+  let autoSpin = true;
+  const btnLabels = document.getElementById("btnLabels");
+  const btnSpin = document.getElementById("btnSpin");
+  const btnReset = document.getElementById("btnReset");
+  btnLabels.addEventListener("click", () => {{
+    showLabels = !showLabels;
+    btnLabels.textContent = showLabels ? "Labels: ON" : "Labels: OFF";
+    btnLabels.classList.toggle("active", showLabels);
+    labelSprites.forEach(s => s.visible = showLabels);
+  }});
+  btnSpin.addEventListener("click", () => {{
+    autoSpin = !autoSpin;
+    btnSpin.textContent = autoSpin ? "Orbit: ON" : "Orbit: OFF";
+    btnSpin.classList.toggle("active", autoSpin);
+  }});
+  btnReset.addEventListener("click", () => {{
+    targetRotY = 0;
+    targetRotX = 0.2;
+    targetZ = fitZ;
+  }});
 
   // Camera orbit & raycasting hover
   let dragging = false, lx = 0, ly = 0;
@@ -786,14 +919,11 @@ def render_subgraph_3d(
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
 
-    if (!dragging) targetRotY += 0.0028;
+    if (!dragging && autoSpin) targetRotY += 0.0024;
     root.rotation.y += (targetRotY - root.rotation.y) * 0.12;
     root.rotation.x += (targetRotX - root.rotation.x) * 0.12;
     camera.position.z += (targetZ - camera.position.z) * 0.1;
 
-    for (const m of pickables) {{
-      m.rotation.y = t * 0.65 + m.userData.phase;
-    }}
     for (const p of pulseMeshes) {{
       p.t = (p.t + 0.007 * p.speed) % 1;
       p.mesh.position.lerpVectors(p.edge.source.pos, p.edge.target.pos, p.t);
@@ -804,15 +934,15 @@ def render_subgraph_3d(
     if (hits.length > 0) {{
       const obj = hits[0].object;
       if (hovered !== obj) {{
-        if (hovered) hovered.scale.setScalar(1);
+        if (hovered) hovered.scale.setScalar(hovered.userData.baseScale);
         hovered = obj;
-        hovered.scale.setScalar(1.38);
+        hovered.scale.setScalar(hovered.userData.baseScale * 1.45);
       }}
       const nd = obj.userData.node;
-      tooltip.innerHTML = `<div class="tt-tag">${{nd.group}} · ${{nd.entity_type}}</div><div class="tt-title">${{nd.label}}</div>`;
+      tooltip.innerHTML = `<div class="tt-tag">${{nd.group}} · ${{nd.entity_type}}</div><div class="tt-title">${{nd.label}}</div><div style="color:#b9b3c8;margin-top:4px;font-size:11px;">${{nd.title.slice(0, 140)}}</div>`;
       tooltip.style.display = "block";
     }} else {{
-      if (hovered) {{ hovered.scale.setScalar(1); hovered = null; }}
+      if (hovered) {{ hovered.scale.setScalar(hovered.userData.baseScale); hovered = null; }}
       tooltip.style.display = "none";
     }}
 

@@ -187,23 +187,34 @@ def get_graph_analytics() -> dict[str, Any]:
             sub_rows = list(
                 session.run(
                     """
-                    MATCH (a:Article {source: 'pubmed_qa'})-[:HAS_CHUNK]->(c:Chunk)
-                    WITH a, c LIMIT 6
-                    OPTIONAL MATCH (c)-[:MENTIONS]->(e:Entity)
-                    WITH a, c, collect(DISTINCT {name: e.name, type: coalesce(e.type, 'Biomedical Concept')})[..7] AS ents
+                    MATCH (e:Entity)<-[:MENTIONS]-(c:Chunk)<-[:HAS_CHUNK]-(a:Article)
+                    WHERE coalesce(e.type, 'Biomedical Concept') <> 'Biomedical Concept'
+                    WITH e, collect(DISTINCT c) AS chunks, collect(DISTINCT a) AS arts
+                    WHERE size(chunks) >= 2
+                    ORDER BY size(chunks) DESC
+                    LIMIT 10
+                    UNWIND chunks[..3] AS c
+                    MATCH (a:Article)-[:HAS_CHUNK]->(c)
+                    OPTIONAL MATCH (c)-[:MENTIONS]->(e2:Entity)
+                    WHERE coalesce(e2.type, 'Biomedical Concept') <> 'Biomedical Concept'
+                    WITH a, c, collect(DISTINCT {name: e2.name, type: coalesce(e2.type, 'Biomedical Concept')})[..5] AS ents
                     RETURN a.article_id AS aid, coalesce(a.title, a.article_id) AS title,
                            c.chunk_id AS cid, left(coalesce(c.text, ''), 180) AS snippet, ents
+                    LIMIT 16
                     """
                 )
             )
         nodes_map: dict[str, dict[str, Any]] = {}
+        edges_seen: set[tuple[str, str, str]] = set()
         edges: list[dict[str, Any]] = []
         for r in sub_rows:
             a_id = f"art:{r['aid']}"
             c_id = f"chk:{r['cid']}"
-            nodes_map.setdefault(a_id, {"id": a_id, "label": str(r["title"])[:32], "title": str(r["title"]), "group": "Article"})
-            nodes_map.setdefault(c_id, {"id": c_id, "label": str(r["cid"])[:24], "title": str(r["snippet"]), "group": "Chunk"})
-            edges.append({"source": a_id, "target": c_id, "label": "HAS_CHUNK"})
+            nodes_map.setdefault(a_id, {"id": a_id, "label": str(r["title"])[:30], "title": str(r["title"]), "group": "Article"})
+            nodes_map.setdefault(c_id, {"id": c_id, "label": f"Passage {str(r['cid'])[-6:]}", "title": str(r["snippet"]), "group": "Chunk"})
+            if (a_id, c_id, "HAS_CHUNK") not in edges_seen:
+                edges_seen.add((a_id, c_id, "HAS_CHUNK"))
+                edges.append({"source": a_id, "target": c_id, "label": "HAS_CHUNK"})
             for ent in r["ents"] or []:
                 if not ent.get("name"):
                     continue
@@ -212,7 +223,9 @@ def get_graph_analytics() -> dict[str, Any]:
                     e_id,
                     {"id": e_id, "label": str(ent["name"]), "title": f"{ent['name']} ({ent['type']})", "group": "Entity", "entity_type": ent["type"]},
                 )
-                edges.append({"source": c_id, "target": e_id, "label": "MENTIONS"})
+                if (c_id, e_id, "MENTIONS") not in edges_seen:
+                    edges_seen.add((c_id, e_id, "MENTIONS"))
+                    edges.append({"source": c_id, "target": e_id, "label": "MENTIONS"})
         return {
             "counts": counts,
             "entity_types": entity_types,
