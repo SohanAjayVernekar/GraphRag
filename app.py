@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 st.set_page_config(
-    page_title="GraphRAG · PubMed explorer",
+    page_title="PubGraph 3D · Biomedical Knowledge Explorer",
     page_icon="✳️",
     layout="wide",
     initial_sidebar_state="auto",
@@ -44,7 +44,7 @@ DEMO_PASSWORD = os.getenv("APP_PASSWORD", "graphrag123")
 
 BRAND = (
     '<span class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>'
-    '<span>Graph<span class="brand-suffix">RAG</span></span></span>'
+    '<span>Pub<span class="brand-suffix">Graph 3D</span></span></span>'
 )
 
 
@@ -68,7 +68,7 @@ def inject_mobile_meta() -> None:
             ["viewport", "width=device-width, initial-scale=1, viewport-fit=cover"],
             ["apple-mobile-web-app-capable", "yes"],
             ["apple-mobile-web-app-status-bar-style", "black-translucent"],
-            ["apple-mobile-web-app-title", "GraphRAG"],
+            ["apple-mobile-web-app-title", "PubGraph 3D"],
             ["theme-color", "#100f15"]
           ];
           metas.forEach(([name, content]) => {
@@ -306,7 +306,7 @@ def render_site_footer(workspace: bool = False) -> None:
     nav_links = (
         """
         <li>Overview &amp; Telemetry</li>
-        <li>Ask GraphRAG (Multi-Hop)</li>
+        <li>Ask PubGraph 3D (Multi-Hop)</li>
         <li>3D Knowledge Graph Explorer</li>
         <li>Entity &amp; Paper Search</li>
         <li>Cypher Graph Lab</li>
@@ -352,7 +352,7 @@ def render_site_footer(workspace: bool = False) -> None:
             </div>
           </div>
           <div class="footer-bottom">
-            <span>© 2026 GraphRAG · Scientific Literature Explorer</span>
+            <span>© 2026 PubGraph 3D · Biomedical Knowledge Explorer</span>
             <span>Built with Streamlit · Neo4j · Three.js</span>
           </div>
         </footer>
@@ -458,7 +458,7 @@ def render_cover_page() -> None:
           <div><strong>71,291</strong><span>Biomedical entities</span></div>
         </section>
         <section id="architecture" class="phase-section">
-          <h2>5-Phase GraphRAG Architecture</h2>
+          <h2>5-Phase PubGraph 3D Architecture</h2>
           <p class="phase-sub">End-to-end biomedical retrieval pipeline from raw PubMed abstracts to centrality-reranked multi-hop answers.</p>
           <div class="phase-grid">
             <div class="phase-card">
@@ -492,7 +492,7 @@ def render_cover_page() -> None:
           <h2>Inside the workspace</h2>
           <div class="method-grid">
             <article><span class="method-num">01</span><i class="method-icon layers" aria-hidden="true"></i>
-              <h3>Ask GraphRAG</h3><p>Stream grounded biomedical answers with multi-hop evidence, query decomposition, and vector-vs-graph comparison.</p></article>
+              <h3>Ask PubGraph 3D</h3><p>Stream grounded biomedical answers with multi-hop evidence, query decomposition, and vector-vs-graph comparison.</p></article>
             <article><span class="method-num">02</span><i class="method-icon links" aria-hidden="true"></i>
               <h3>3D &amp; 2D Knowledge Graph</h3><p>Orbit live Neo4j subgraphs in interactive Three.js 3D or 2D PyVis with animated multi-hop reasoning paths.</p></article>
             <article><span class="method-num">03</span><i class="method-icon bars" aria-hidden="true"></i>
@@ -625,7 +625,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
             )
             b1, b2 = st.columns(2, gap="small")
             with b1:
-                if st.button("Ask GraphRAG  →", type="primary", use_container_width=True, key="ov_ask"):
+                if st.button("Ask PubGraph 3D  →", type="primary", use_container_width=True, key="ov_ask"):
                     st.session_state["nav_page"] = "Ask Graph"
                     st.rerun()
             with b2:
@@ -782,7 +782,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
 def render_ask_page(analytics: dict[str, Any]) -> None:
     """Page 2: Ask & Answer (1 feature: Query, Retrieval Controls, Streamed Answer, Evidence)."""
     render_page_header(
-        "Ask GraphRAG",
+        "Ask PubGraph 3D",
         "Ask a biomedical question and inspect the passages behind the answer.",
         analytics,
     )
@@ -1753,7 +1753,7 @@ def render_history_page(analytics: dict[str, Any]) -> None:
     )
     st.write("")
 
-    md_lines = ["# GraphRAG Research Session Report\n"]
+    md_lines = ["# PubGraph 3D Research Session Report\n"]
     for idx, item in enumerate(history, start=1):
         md_lines.append(
             f"## {idx}. {item['query']}\n"
