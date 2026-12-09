@@ -1686,7 +1686,8 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
             st.toast("Graph cache cleared and refreshed!")
             st.rerun()
     with c2:
-        st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}`")
+        st.selectbox("Workspace theme accent", options=list(THEME_ACCENTS.keys()), key="theme_accent")
+    st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}`")
 
 
 def render_history_page(analytics: dict[str, Any]) -> None:
@@ -1834,67 +1835,51 @@ def main() -> None:
     def _on_quick_nav() -> None:
         st.session_state["nav_page"] = st.session_state["mobile_quick_nav"]
 
-    nav_groups = [
-        ("Explore", [
-            ("Overview", "◈  Overview"),
-            ("Ask Graph", "✦  Ask Graph"),
-            ("Knowledge graph", "⬡  Knowledge graph"),
-        ]),
-        ("Discover", [
-            ("Concept path finder", "⟁  Concept path finder"),
-            ("Entity & paper search", "⌕  Entity & paper search"),
-            ("Cypher graph lab", "⌘  Cypher graph lab"),
-        ]),
-        ("Analytics", [
-            ("Benchmarks", "▤  Benchmarks"),
-            ("Semantic map", "◎  Semantic map"),
-        ]),
-        ("Workspace", [
-            ("Add a paper", "＋  Add a paper"),
-            ("Query history", "◷  Query history"),
-            ("System status", "◉  System status"),
-        ]),
+    nav_items = [
+        ("Overview", "◈   Overview"),
+        ("Ask Graph", "✦   Ask Graph"),
+        ("Knowledge graph", "⬡   Knowledge graph"),
+        ("Concept path finder", "⟁   Concept path finder"),
+        ("Entity & paper search", "⌕   Entity & paper search"),
+        ("Cypher graph lab", "⌘   Cypher graph lab"),
+        ("Benchmarks", "▤   Benchmarks"),
+        ("Semantic map", "◎   Semantic map"),
+        ("Add a paper", "＋   Add a paper"),
+        ("Query history", "◷   Query history"),
+        ("System status", "◉   System status"),
     ]
 
     user_name = st.session_state.get("username", DEMO_USERNAME)
     with st.sidebar:
         st.markdown(
-            f'<div class="sb-brand-card">{BRAND}<div class="sb-brand-sub">Biomedical GraphRAG · Neo4j</div></div>',
+            f'<div class="sb-brand-head">{BRAND}<span class="sb-ver">v3.0</span></div>',
             unsafe_allow_html=True,
         )
-        for group_title, items in nav_groups:
-            st.markdown(f'<div class="sb-section">{group_title}</div>', unsafe_allow_html=True)
-            for key_name, label_text in items:
-                is_active = current_page == key_name
-                if st.button(
-                    label_text,
-                    key=f"sb_nav_{key_name}",
-                    type="primary" if is_active else "secondary",
-                    use_container_width=True,
-                ):
-                    if not is_active:
-                        st.session_state["nav_page"] = key_name
-                        st.rerun()
+        for key_name, label_text in nav_items:
+            is_active = current_page == key_name
+            if st.button(
+                label_text,
+                key=f"sb_nav_{key_name}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if not is_active:
+                    st.session_state["nav_page"] = key_name
+                    st.rerun()
 
-        st.divider()
-        st.selectbox(
-            "Theme accent",
-            options=list(THEME_ACCENTS.keys()),
-            key="theme_accent",
-        )
         st.markdown(
             f"""
-            <div class="sb-user-card">
+            <div class="sb-user-row">
               <div class="sb-avatar">{html_lib.escape(user_name[:1].upper())}</div>
               <div class="sb-user-meta">
                 <strong>{html_lib.escape(user_name)}</strong>
-                <span>● Active researcher</span>
+                <span>● Online</span>
               </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Sign out", key="sb_signout", use_container_width=True):
+        if st.button("←   Sign out", key="sb_signout", use_container_width=True):
             st.session_state["authenticated"] = False
             st.session_state["auth_stage"] = "cover"
             st.rerun()
