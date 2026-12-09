@@ -26,7 +26,7 @@ st.set_page_config(
     page_title="PubGraph 3D · Biomedical Knowledge Explorer",
     page_icon="✳️",
     layout="wide",
-    initial_sidebar_state="auto",
+    initial_sidebar_state="expanded",
 )
 
 ENTITY_COLORS = {
