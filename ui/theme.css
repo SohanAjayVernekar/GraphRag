@@ -74,7 +74,7 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .block-container {
     max-width: 1620px;
-    padding: 2rem clamp(1.25rem, 3vw, 3rem) 5rem;
+    padding: 3.85rem clamp(1.25rem, 3vw, 3rem) 5rem;
 }
 .block-container:has(.masthead) {
     max-width: 1620px;
@@ -84,7 +84,12 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         max(5rem, env(safe-area-inset-bottom))
         max(clamp(1.25rem, 3.5vw, 3.5rem), env(safe-area-inset-left));
 }
-[data-testid="stHeader"] { background: transparent; }
+[data-testid="stHeader"] {
+    background: linear-gradient(180deg, rgba(16, 15, 21, 0.92) 0%, rgba(16, 15, 21, 0) 100%);
+    height: 3.2rem;
+}
+[data-testid="stAppDeployButton"],
+[data-testid="stStatusWidget"] { display: none !important; }
 [data-testid="stDecoration"] { display: none; }
 .stApp :is(button, a, summary, input, textarea):focus-visible {
     outline: 2px solid var(--lime);
