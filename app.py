@@ -16,6 +16,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from src.config import settings
+from ui.charts import render_animated_donut_chart, render_animated_scores_chart
 from ui.scene3d import render_hero_3d_model, render_subgraph_3d
 
 if TYPE_CHECKING:
@@ -690,37 +691,17 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
             st.markdown("#### Entity distribution")
             typed_rows = [r for r in ent_rows if r["type"] != "Biomedical Concept"][:5]
             if typed_rows:
-                fig = go.Figure(
-                    data=[
-                        go.Pie(
-                            labels=[r["type"] for r in typed_rows],
-                            values=[r["cnt"] for r in typed_rows],
-                            hole=0.68,
-                            marker=dict(
-                                colors=[ENTITY_COLORS.get(r["type"], "#B5B0C3") for r in typed_rows],
-                                line=dict(color="#201E29", width=3),
-                            ),
-                            textinfo="none",
-                        )
-                    ]
+                components.html(
+                    render_animated_donut_chart(
+                        labels=[r["type"] for r in typed_rows],
+                        values=[int(r["cnt"]) for r in typed_rows],
+                        colors=[ENTITY_COLORS.get(r["type"], "#B5B0C3") for r in typed_rows],
+                        total=typed_total,
+                        height_px=400,
+                    ),
+                    height=408,
+                    scrolling=False,
                 )
-                fig.update_layout(
-                    margin=dict(l=8, r=8, t=12, b=8),
-                    height=390,
-                    legend=dict(orientation="h", y=-0.05, x=0.5, xanchor="center"),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    font=dict(color="#E8E4F1"),
-                    annotations=[
-                        dict(
-                            text=f"<b>{typed_total:,}</b><br><span style='font-size:11px;color:#b9b3c8'>Typed Entities</span>",
-                            x=0.5,
-                            y=0.5,
-                            font=dict(size=18, color="#F5F3FA"),
-                            showarrow=False,
-                        )
-                    ],
-                )
-                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
             else:
                 st.caption("The distribution appears when typed entities are available in Neo4j.")
     with c2:
@@ -731,35 +712,19 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                 df = pd.read_csv(summary_path)
                 metrics = ["recall@5", "recall@10", "bertscore_f1", "mrr", "hit@10"]
                 x_labels = ["Recall@5", "Recall@10", "BERTScore", "MRR", "Hit@10"]
-                fig2 = go.Figure()
+                series = []
                 for mode, name, color in [
                     ("semantic_graph", "Semantic + Graph", "#D9F797"),
                     ("semantic_vector", "Semantic Vector", "#BDA6FA"),
                     ("fixed_baseline", "Fixed Baseline", "#89D8C7"),
                 ]:
                     row = df[df["mode"] == mode].iloc[0]
-                    fig2.add_trace(
-                        go.Scatter(
-                            x=x_labels,
-                            y=[row[m] for m in metrics],
-                            name=name,
-                            mode="lines+markers",
-                            line=dict(color=color, width=3, shape="spline"),
-                            marker=dict(size=8, line=dict(color="#17151E", width=1.5)),
-                            fill="tozeroy" if mode == "semantic_graph" else None,
-                            fillcolor="rgba(217, 247, 151, 0.08)" if mode == "semantic_graph" else None,
-                        )
-                    )
-                fig2.update_layout(
-                    template="plotly_dark",
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    legend=dict(orientation="h", y=-0.20),
-                    yaxis=dict(range=[0.50, 1.03]),
-                    height=390,
-                    margin=dict(l=12, r=12, t=20, b=12),
+                    series.append({"name": name, "color": color, "values": [float(row[m]) for m in metrics]})
+                components.html(
+                    render_animated_scores_chart(x_labels=x_labels, series=series, height_px=400),
+                    height=408,
+                    scrolling=False,
                 )
-                st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
             else:
                 st.caption("Run the evaluation to see retrieval and generation scores.")
 
