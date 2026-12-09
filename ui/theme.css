@@ -748,21 +748,45 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     box-shadow: none;
 }
 .stApp :is(.stButton, .stFormSubmitButton, .stDownloadButton) button:not(:disabled):active { transform: translateY(1px); }
-[data-testid="stSidebar"] { background: #18161e; border-right: 1px solid var(--line); }
-[data-testid="stSidebar"] .brand { padding: .3rem 0 1.3rem; }
-[data-testid="stSidebar"] [role="radiogroup"] { gap: .3rem; }
+[data-testid="stSidebar"] { background: #14121a; border-right: 1px solid rgba(203, 186, 255, 0.14); }
+[data-testid="stSidebar"] .brand { padding: .35rem 0 1.35rem; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .22rem; }
 [data-testid="stSidebar"] [role="radiogroup"] label {
-    padding: .6rem .8rem;
+    padding: .62rem .9rem;
     border: 1px solid transparent;
-    border-radius: .7rem;
+    border-left: 3px solid transparent;
+    border-radius: .65rem;
     margin: 0;
+    transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: #26222e; }
+/* Hide raw HTML radio circles for a clean modern SaaS sidebar nav */
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label p {
+    font-size: .92rem !important;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: -.01em;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: rgba(203, 186, 255, 0.08);
+    transform: translateX(2px);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover p { color: var(--text); }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
-    background: #332c40;
-    border-color: #60516f;
+    background: linear-gradient(90deg, rgba(203, 186, 255, 0.16), rgba(203, 186, 255, 0.04));
+    border-color: rgba(203, 186, 255, 0.25);
+    border-left: 3px solid var(--lime);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {
+    color: var(--text);
+    font-weight: 600;
 }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:focus-visible) { outline: 2px solid var(--lime); }
+
+/* Show mobile quick-nav selectbox ONLY on narrow/tablet screens where sidebar is collapsed */
+@media (min-width: 961px) {
+    .stElementContainer:has([aria-label="Quick navigate"]) { display: none !important; }
+}
 .login-intro { padding: clamp(1rem, 6vh, 4rem) 0 .25rem; }
 .login-intro h1 { margin: 2rem 0 .35rem; font-size: clamp(2.2rem, 4vw, 3.1rem); }
 .page-heading { padding: .85rem 0 1.65rem; border-bottom: 1px solid var(--line); margin-bottom: .9rem; }

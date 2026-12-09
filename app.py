@@ -375,10 +375,10 @@ def _active_model_name() -> str:
 
 
 def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None:
-    """Render persistent top header bar inside the authenticated workspace."""
+    """Render sleek top status ribbon inside the authenticated workspace (no duplicate logo)."""
     counts = analytics.get("counts", {})
     neo4j_ok = bool(counts)
-    status_label = f"Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "Neo4j Offline"
+    status_label = f"● Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "○ Neo4j Offline"
     status_cls = "ws-chip live" if neo4j_ok else "ws-chip"
     model_name = _active_model_name()
     provider_label = "Ollama Cloud" if settings.llm_provider == "ollama_cloud" else settings.llm_provider.upper()
@@ -387,13 +387,12 @@ def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None
         f"""
         <header class="ws-topbar">
           <div class="ws-topbar-left">
-            {BRAND}
-            <span class="ws-chip">{html_lib.escape(active_page)}</span>
+            <span class="ws-chip" style="color:var(--violet);border-color:rgba(203,186,255,0.28);">PubGraph 3D / {html_lib.escape(active_page)}</span>
           </div>
           <div class="ws-topbar-right">
             <span class="{status_cls}">{status_label}</span>
             <span class="ws-chip">{html_lib.escape(provider_label)} · {html_lib.escape(model_name)}</span>
-            <span class="ws-chip">User · {html_lib.escape(user_label)}</span>
+            <span class="ws-chip">{html_lib.escape(user_label)}</span>
           </div>
         </header>
         """,
@@ -1844,13 +1843,29 @@ def main() -> None:
         st.session_state["nav_page"] = chosen
         st.session_state["workspace_nav_radio"] = chosen
 
+    nav_icons = {
+        "Overview": "◈  Overview",
+        "Ask Graph": "✦  Ask Graph",
+        "Knowledge graph": "⬡  Knowledge graph",
+        "Concept path finder": "⟁  Concept path finder",
+        "Entity & paper search": "⌕  Entity & paper search",
+        "Cypher graph lab": "⌘  Cypher graph lab",
+        "Benchmarks": "▤  Benchmarks",
+        "Semantic map": "◎  Semantic map",
+        "Add a paper": "＋  Add a paper",
+        "Query history": "◷  Query history",
+        "System status": "◉  System status",
+    }
+
     with st.sidebar:
         st.markdown(BRAND, unsafe_allow_html=True)
         st.radio(
             "Workspace",
             options=page_names,
+            format_func=lambda name: nav_icons.get(name, name),
             key="workspace_nav_radio",
             on_change=_on_sidebar_nav,
+            label_visibility="collapsed",
         )
         st.divider()
         st.selectbox(
