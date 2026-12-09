@@ -766,11 +766,11 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     padding: .9rem .85rem 1.25rem;
 }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-    gap: .28rem !important;
+    gap: .38rem !important;
 }
 .sb-brand-card {
     padding: .85rem .95rem;
-    margin-bottom: .65rem;
+    margin-bottom: .35rem;
     border-radius: 1rem;
     background: linear-gradient(135deg, rgba(203, 186, 255, 0.1), rgba(217, 247, 151, 0.04));
     border: 1px solid rgba(203, 186, 255, 0.2);
@@ -783,17 +783,19 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     color: var(--muted);
 }
 .sb-section {
-    margin: .75rem 0 .2rem .35rem;
-    font: 600 .65rem/1 var(--mono);
+    padding: .65rem 0 .15rem .45rem;
+    margin: 0;
+    font: 600 .66rem/1.2 var(--mono);
     letter-spacing: .12em;
     text-transform: uppercase;
-    color: #7c7491;
+    color: #847b99;
 }
 /* Sleek full-width left-aligned sidebar navigation buttons */
 [data-testid="stSidebar"] .stButton { margin-bottom: 0; }
-[data-testid="stSidebar"] .stButton button {
-    min-height: 2.3rem !important;
-    padding: .4rem .85rem !important;
+[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
+[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+    min-height: 2.35rem !important;
+    padding: .42rem .9rem !important;
     display: flex !important;
     justify-content: flex-start !important;
     align-items: center !important;
@@ -804,9 +806,9 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     letter-spacing: -.01em;
     box-shadow: none !important;
 }
-[data-testid="stSidebar"] .stButton button > div,
-[data-testid="stSidebar"] .stButton button p {
-    width: 100%;
+[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] *,
+[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] * {
+    width: 100% !important;
     text-align: left !important;
 }
 [data-testid="stSidebar"] .stButton button[kind="secondary"] {
