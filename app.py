@@ -16,7 +16,12 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from src.config import settings
-from ui.charts import render_animated_donut_chart, render_animated_scores_chart
+from ui.charts import (
+    render_animated_bar_chart,
+    render_animated_donut_chart,
+    render_animated_radar_chart,
+    render_animated_scores_chart,
+)
 from ui.scene3d import render_hero_3d_model, render_subgraph_3d
 
 if TYPE_CHECKING:
@@ -1095,70 +1100,45 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
         )
         st.write("")
 
-        # 2. Side-by-Side Bar Chart + Radar Chart
-        ch1, ch2 = st.columns([1.35, 1.0], gap="medium")
+        # 2. Side-by-Side Animated Bar Chart + Animated Radar Chart
+        ch1, ch2 = st.columns([1.3, 1.0], gap="medium")
         with ch1:
             with st.container(border=True):
                 st.markdown("#### Metric breakdown by pipeline")
                 metrics = ["recall@5", "recall@10", "mrr", "rougeL", "bertscore_f1"]
                 labels = ["Recall@5", "Recall@10", "MRR", "ROUGE-L", "BERTScore F1"]
-                fig = go.Figure()
-                for idx, (_, row) in enumerate(df.iterrows()):
-                    fig.add_trace(
-                        go.Bar(
-                            name=row["label"],
-                            x=labels,
-                            y=[row[m] for m in metrics],
-                            marker=dict(color=colors[idx % len(colors)], line=dict(color="#17151E", width=1)),
-                            text=[f"{row[m]:.2f}" for m in metrics],
-                            textposition="outside",
-                            textfont=dict(size=10, color="#d6cfe6"),
-                        )
-                    )
-                fig.update_layout(
-                    barmode="group",
-                    bargap=0.22,
-                    bargroupgap=0.08,
-                    template="plotly_dark",
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    yaxis=dict(range=[0, 1.12], gridcolor="rgba(203,186,255,0.08)"),
-                    legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center", font=dict(size=11)),
-                    height=460,
-                    margin=dict(l=10, r=10, t=18, b=10),
+                bar_series = [
+                    {
+                        "name": str(row["label"]),
+                        "color": colors[idx % len(colors)],
+                        "values": [float(row[m]) for m in metrics],
+                    }
+                    for idx, (_, row) in enumerate(df.iterrows())
+                ]
+                components.html(
+                    render_animated_bar_chart(x_labels=labels, series=bar_series, height_px=440),
+                    height=448,
+                    scrolling=False,
                 )
-                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
         with ch2:
             with st.container(border=True):
                 st.markdown("#### Multi-axis radar profile")
                 radar_metrics = ["recall@5", "recall@10", "hit@10", "mrr", "bertscore_f1"]
                 radar_labels = ["Recall@5", "Recall@10", "Hit@10", "MRR", "BERTScore"]
-                fig_radar = go.Figure()
-                for idx, (_, row) in enumerate(df.iterrows()):
-                    vals = [row[m] for m in radar_metrics] + [row[radar_metrics[0]]]
-                    fig_radar.add_trace(
-                        go.Scatterpolar(
-                            r=vals,
-                            theta=radar_labels + [radar_labels[0]],
-                            fill="toself",
-                            opacity=0.68,
-                            name=row["label"],
-                            line=dict(color=colors[idx % len(colors)], width=2.4),
-                        )
-                    )
-                fig_radar.update_layout(
-                    polar=dict(
-                        bgcolor="rgba(0,0,0,0)",
-                        radialaxis=dict(visible=True, range=[0.45, 1.02], gridcolor="rgba(203,186,255,0.14)", tickfont=dict(size=9)),
-                        angularaxis=dict(gridcolor="rgba(203,186,255,0.14)", tickfont=dict(size=11, color="#e8e4f1")),
-                    ),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center", font=dict(size=10)),
-                    height=460,
-                    margin=dict(l=28, r=28, t=22, b=10),
+                radar_series = [
+                    {
+                        "name": str(row["label"]),
+                        "color": colors[idx % len(colors)],
+                        "values": [float(row[m]) for m in radar_metrics],
+                    }
+                    for idx, (_, row) in enumerate(df.iterrows())
+                ]
+                components.html(
+                    render_animated_radar_chart(axis_labels=radar_labels, series=radar_series, height_px=440),
+                    height=448,
+                    scrolling=False,
                 )
-                st.plotly_chart(fig_radar, use_container_width=True, config={"displayModeBar": False})
 
         # 3. Interactive 3D Performance Space + Formatted Summary Table
         t1, t2 = st.columns([1.0, 1.35], gap="medium")

@@ -283,3 +283,211 @@ def render_animated_scores_chart(
 </script>
 </body>
 </html>"""
+
+
+def render_animated_bar_chart(
+    x_labels: list[str],
+    series: list[dict[str, Any]],
+    height_px: int = 440,
+) -> str:
+    """Return an animated Chart.js grouped bar chart with rounded bars and staggered rise."""
+    payload = json.dumps({"x_labels": x_labels, "series": series})
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #f5f3fa;
+  }}
+  .wrap {{ width: 100%; height: 100%; padding: 6px 8px 2px; position: relative; }}
+</style>
+</head>
+<body>
+<div class="wrap"><canvas id="bars"></canvas></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function() {{
+  const D = {payload};
+  if (typeof Chart === "undefined") return;
+  const ctx = document.getElementById("bars").getContext("2d");
+
+  const datasets = D.series.map(s => ({{
+    label: s.name,
+    data: s.values,
+    backgroundColor: s.color + "dd",
+    hoverBackgroundColor: s.color,
+    borderColor: s.color,
+    borderWidth: 1,
+    borderRadius: 7,
+    borderSkipped: "bottom",
+    barPercentage: 0.82,
+    categoryPercentage: 0.76
+  }}));
+
+  new Chart(ctx, {{
+    type: "bar",
+    data: {{ labels: D.x_labels, datasets }},
+    options: {{
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {{ mode: "index", intersect: false }},
+      animation: {{
+        duration: 1300,
+        easing: "easeOutQuart",
+        delay: (c) => c.dataIndex * 85 + c.datasetIndex * 70
+      }},
+      scales: {{
+        x: {{
+          grid: {{ display: false }},
+          ticks: {{ color: "#d8d2e6", font: {{ size: 12, weight: 500 }} }}
+        }},
+        y: {{
+          min: 0,
+          max: 1.05,
+          grid: {{ color: "rgba(203,186,255,0.08)" }},
+          ticks: {{ color: "#a9a2bc", font: {{ size: 11 }} }}
+        }}
+      }},
+      plugins: {{
+        legend: {{
+          position: "bottom",
+          labels: {{
+            color: "#e6e0f5",
+            usePointStyle: true,
+            pointStyle: "rectRounded",
+            padding: 14,
+            font: {{ size: 11 }}
+          }}
+        }},
+        tooltip: {{
+          backgroundColor: "rgba(20,18,28,0.95)",
+          borderColor: "rgba(203,186,255,0.4)",
+          borderWidth: 1,
+          padding: 12,
+          cornerRadius: 12,
+          titleColor: "#D9F797",
+          bodyColor: "#f5f3fa",
+          callbacks: {{
+            label: c => ` ${{c.dataset.label}}: ${{Number(c.raw).toFixed(4)}}`
+          }}
+        }}
+      }}
+    }}
+  }});
+}})();
+</script>
+</body>
+</html>"""
+
+
+def render_animated_radar_chart(
+    axis_labels: list[str],
+    series: list[dict[str, Any]],
+    height_px: int = 440,
+) -> str:
+    """Return an animated Chart.js radar profile chart with smooth radial bloom."""
+    payload = json.dumps({"axis_labels": axis_labels, "series": series})
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #f5f3fa;
+  }}
+  .wrap {{ width: 100%; height: 100%; padding: 6px 10px 2px; position: relative; }}
+</style>
+</head>
+<body>
+<div class="wrap"><canvas id="radar"></canvas></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function() {{
+  const D = {payload};
+  if (typeof Chart === "undefined") return;
+  const ctx = document.getElementById("radar").getContext("2d");
+
+  const datasets = D.series.map(s => ({{
+    label: s.name,
+    data: s.values,
+    borderColor: s.color,
+    backgroundColor: s.color + "28",
+    borderWidth: 2.5,
+    pointRadius: 4.5,
+    pointHoverRadius: 7.5,
+    pointBackgroundColor: s.color,
+    pointBorderColor: "#17151E",
+    pointBorderWidth: 1.5
+  }}));
+
+  new Chart(ctx, {{
+    type: "radar",
+    data: {{ labels: D.axis_labels, datasets }},
+    options: {{
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: {{
+        duration: 1450,
+        easing: "easeOutQuart"
+      }},
+      scales: {{
+        r: {{
+          min: 0.45,
+          max: 1.02,
+          angleLines: {{ color: "rgba(203,186,255,0.14)" }},
+          grid: {{ color: "rgba(203,186,255,0.12)", circular: true }},
+          pointLabels: {{
+            color: "#e8e4f1",
+            font: {{ size: 12, weight: 600 }},
+            padding: 10
+          }},
+          ticks: {{
+            display: true,
+            backdropColor: "transparent",
+            color: "#8f88a3",
+            stepSize: 0.15,
+            font: {{ size: 9 }}
+          }}
+        }}
+      }},
+      plugins: {{
+        legend: {{
+          position: "bottom",
+          labels: {{
+            color: "#e6e0f5",
+            usePointStyle: true,
+            pointStyle: "circle",
+            padding: 12,
+            font: {{ size: 10.5 }}
+          }}
+        }},
+        tooltip: {{
+          backgroundColor: "rgba(20,18,28,0.95)",
+          borderColor: "rgba(203,186,255,0.4)",
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          titleColor: "#D9F797",
+          bodyColor: "#f5f3fa",
+          callbacks: {{
+            label: c => ` ${{c.dataset.label}}: ${{Number(c.raw).toFixed(4)}}`
+          }}
+        }}
+      }}
+    }}
+  }});
+}})();
+</script>
+</body>
+</html>"""
