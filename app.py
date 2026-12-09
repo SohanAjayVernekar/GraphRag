@@ -1828,53 +1828,73 @@ def main() -> None:
     if "nav_page" not in st.session_state or st.session_state["nav_page"] not in pages:
         st.session_state["nav_page"] = page_names[0]
 
-    # Keep sidebar radio and mobile quick-nav perfectly in sync (no fighting reruns!)
     current_page = st.session_state["nav_page"]
-    st.session_state["workspace_nav_radio"] = current_page
     st.session_state["mobile_quick_nav"] = current_page
 
-    def _on_sidebar_nav() -> None:
-        chosen = st.session_state["workspace_nav_radio"]
-        st.session_state["nav_page"] = chosen
-        st.session_state["mobile_quick_nav"] = chosen
-
     def _on_quick_nav() -> None:
-        chosen = st.session_state["mobile_quick_nav"]
-        st.session_state["nav_page"] = chosen
-        st.session_state["workspace_nav_radio"] = chosen
+        st.session_state["nav_page"] = st.session_state["mobile_quick_nav"]
 
-    nav_icons = {
-        "Overview": "◈  Overview",
-        "Ask Graph": "✦  Ask Graph",
-        "Knowledge graph": "⬡  Knowledge graph",
-        "Concept path finder": "⟁  Concept path finder",
-        "Entity & paper search": "⌕  Entity & paper search",
-        "Cypher graph lab": "⌘  Cypher graph lab",
-        "Benchmarks": "▤  Benchmarks",
-        "Semantic map": "◎  Semantic map",
-        "Add a paper": "＋  Add a paper",
-        "Query history": "◷  Query history",
-        "System status": "◉  System status",
-    }
+    nav_groups = [
+        ("Explore", [
+            ("Overview", "◈  Overview"),
+            ("Ask Graph", "✦  Ask Graph"),
+            ("Knowledge graph", "⬡  Knowledge graph"),
+        ]),
+        ("Discover", [
+            ("Concept path finder", "⟁  Concept path finder"),
+            ("Entity & paper search", "⌕  Entity & paper search"),
+            ("Cypher graph lab", "⌘  Cypher graph lab"),
+        ]),
+        ("Analytics", [
+            ("Benchmarks", "▤  Benchmarks"),
+            ("Semantic map", "◎  Semantic map"),
+        ]),
+        ("Workspace", [
+            ("Add a paper", "＋  Add a paper"),
+            ("Query history", "◷  Query history"),
+            ("System status", "◉  System status"),
+        ]),
+    ]
 
+    user_name = st.session_state.get("username", DEMO_USERNAME)
     with st.sidebar:
-        st.markdown(BRAND, unsafe_allow_html=True)
-        st.radio(
-            "Workspace",
-            options=page_names,
-            format_func=lambda name: nav_icons.get(name, name),
-            key="workspace_nav_radio",
-            on_change=_on_sidebar_nav,
-            label_visibility="collapsed",
+        st.markdown(
+            f'<div class="sb-brand-card">{BRAND}<div class="sb-brand-sub">Biomedical GraphRAG · Neo4j</div></div>',
+            unsafe_allow_html=True,
         )
+        for group_title, items in nav_groups:
+            st.markdown(f'<div class="sb-section">{group_title}</div>', unsafe_allow_html=True)
+            for key_name, label_text in items:
+                is_active = current_page == key_name
+                if st.button(
+                    label_text,
+                    key=f"sb_nav_{key_name}",
+                    type="primary" if is_active else "secondary",
+                    use_container_width=True,
+                ):
+                    if not is_active:
+                        st.session_state["nav_page"] = key_name
+                        st.rerun()
+
         st.divider()
         st.selectbox(
             "Theme accent",
             options=list(THEME_ACCENTS.keys()),
             key="theme_accent",
         )
-        st.caption(f"Signed in as **{st.session_state.get('username', DEMO_USERNAME)}**")
-        if st.button("Sign out", use_container_width=True):
+        st.markdown(
+            f"""
+            <div class="sb-user-card">
+              <div class="sb-avatar">{html_lib.escape(user_name[:1].upper())}</div>
+              <div class="sb-user-meta">
+                <strong>{html_lib.escape(user_name)}</strong>
+                <span>● Active researcher</span>
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Sign out", key="sb_signout", use_container_width=True):
             st.session_state["authenticated"] = False
             st.session_state["auth_stage"] = "cover"
             st.rerun()
