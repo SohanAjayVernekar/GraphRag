@@ -848,11 +848,11 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .page-context span:last-child { color: var(--muted); text-transform: none; letter-spacing: .015em; font-weight: 400; }
 .page-heading h1 { margin: 1.15rem 0 .4rem; font-size: clamp(2.55rem, 4.5vw, 4.25rem); line-height: 1.03; }
 .page-heading p { max-width: 58rem; font-size: 1.12rem; }
-.vx-mini-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.vx-mini-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: .65rem 0 1.5rem; gap: 1.15rem; }
 .vx-mini-label, .vx-seg-lbl { color: var(--muted); font-size: .9rem; }
 .vx-mini-val { margin: .45rem 0; font-size: clamp(1.85rem, 3.2vw, 3rem); }
 .vx-mini-sub { color: var(--violet); font-size: .84rem; }
-.vx-seg-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 1.15rem; background: var(--line); }
+.vx-seg-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: .85rem 0 1.35rem; overflow: hidden; border: 1px solid var(--line); border-radius: 1.15rem; background: var(--line); }
 .vx-seg { padding: 1.3rem 1.25rem; background: #201d27; }
 .vx-seg-val { color: var(--lime); margin-top: .3rem; font-size: 1.65rem; }
 .vx-answer-panel {
