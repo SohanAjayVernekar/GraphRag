@@ -1,0 +1,15 @@
+# Lean cloud runtime dependencies for Streamlit Community Cloud & Hugging Face Spaces
+# (Omits offline training/evaluation/notebook packages such as scispacy, hdbscan, bert-score, jupyter)
+streamlit>=1.45.0
+neo4j>=5.18.0
+openai>=1.14.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+numpy>=1.24.0,<2.0.0
+pandas>=2.0.0
+scikit-learn>=1.3.0
+plotly>=5.18.0
+pyvis>=0.3.2
+networkx>=3.2.0
+pypdf>=4.0.0
+sentence-transformers>=2.6.0

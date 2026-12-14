@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
+from ui.runtime import get_vendor_script_tag
+
 PERF_PRESETS: dict[str, dict[str, Any]] = {
     "Battery Saver": {"max_dpr": 1.0, "max_labels": 12, "halos": False, "pulses": 8, "stars": 45, "label_dist": 13.0},
     "Balanced": {"max_dpr": 1.5, "max_labels": 26, "halos": True, "pulses": 22, "stars": 110, "label_dist": 18.0},
@@ -86,7 +88,7 @@ def render_hero_3d_model(
   <div class="hud hud-bot">Drag to orbit · Scroll / Pinch to zoom · Mouse parallax</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+{get_vendor_script_tag("three")}
 <script>
 (function() {{
   const CFG = {cfg_json};
@@ -285,6 +287,15 @@ def render_hero_3d_model(
 </html>"""
 
 
+EMBEDDING_PRESETS: dict[str, int] = {
+    "Low (250)": 250,
+    "Balanced (750)": 750,
+    "High (2,000)": 2000,
+    "Ultra (5,000)": 5000,
+    "Full Dataset (12,034)": 12034,
+}
+
+
 def render_subgraph_3d(
     subgraph: dict[str, Any],
     entity_colors: dict[str, str],
@@ -293,9 +304,16 @@ def render_subgraph_3d(
     perf_preset: str = "Balanced",
     rel_filter: Optional[list[str]] = None,
     animations_enabled: bool = True,
+    perf_overrides: Optional[dict[str, Any]] = None,
 ) -> str:
     """Render an InstancedMesh-optimized 3D Knowledge Universe for real Neo4j subgraphs."""
+    ov = perf_overrides or {}
+    max_nodes = int(ov.get("max_visible_nodes", 160))
+    max_edges = int(ov.get("max_visible_edges", 360))
     allowed_rels = set(rel_filter) if rel_filter else None
+
+    raw_nodes = subgraph.get("nodes", [])[:max_nodes]
+    kept_ids = {str(n["id"]) for n in raw_nodes}
     raw_edges = [
         {
             "source": str(e["source"]),
@@ -303,11 +321,13 @@ def render_subgraph_3d(
             "label": str(e.get("label", "RELATED")),
         }
         for e in subgraph.get("edges", [])
-        if allowed_rels is None or str(e.get("label", "")) in allowed_rels
-    ]
+        if str(e["source"]) in kept_ids
+        and str(e["target"]) in kept_ids
+        and (allowed_rels is None or str(e.get("label", "")) in allowed_rels)
+    ][:max_edges]
 
     nodes_payload = []
-    for n in subgraph.get("nodes", []):
+    for n in raw_nodes:
         group = n.get("group", "Entity")
         if group == "Article":
             color = "#8B5CF6"
@@ -327,13 +347,22 @@ def render_subgraph_3d(
             }
         )
 
-    cfg = PERF_PRESETS.get(perf_preset, PERF_PRESETS["Balanced"])
+    base_cfg = dict(PERF_PRESETS.get(perf_preset, PERF_PRESETS["Balanced"]))
+    if "bloom_effects" in ov:
+        base_cfg["halos"] = bool(ov["bloom_effects"])
+    if "particle_effects" in ov and not ov["particle_effects"]:
+        base_cfg["pulses"] = 0
+    if "label_density" in ov:
+        base_cfg["max_labels"] = int(ov["label_density"])
+    anim_ok = bool(animations_enabled) and not bool(ov.get("reduced_motion", False))
+    anim_speed = float(ov.get("animation_speed", 1.0))
+    gpu_pref = str(ov.get("gpu_preference", "high-performance"))
     payload_json = json.dumps(
         {
             "nodes": nodes_payload,
             "edges": raw_edges,
             "layout": layout_mode,
-            "cfg": {**cfg, "animate": bool(animations_enabled), "preset": perf_preset},
+            "cfg": {**base_cfg, "animate": anim_ok, "speed": anim_speed, "gpu": gpu_pref, "preset": perf_preset},
         }
     )
 
@@ -433,7 +462,7 @@ def render_subgraph_3d(
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+{get_vendor_script_tag("three")}
 <script>
 (function() {{
   const PAYLOAD = {payload_json};
@@ -452,7 +481,7 @@ def render_subgraph_3d(
 
   let renderer;
   try {{
-    renderer = new THREE.WebGLRenderer({{ antialias: CFG.preset !== "Battery Saver", alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }});
+    renderer = new THREE.WebGLRenderer({{ antialias: CFG.preset !== "Battery Saver", alpha: true, preserveDrawingBuffer: true, powerPreference: CFG.gpu || "high-performance" }});
   }} catch (e) {{
     wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL context unavailable. Switch to 2D PyVis view.</div>';
     return;
@@ -814,7 +843,7 @@ def render_subgraph_3d(
       frames = 0; lastFpsTime = now;
     }}
 
-    if (!dragging && autoSpin) targetRotY += 0.0022;
+    if (!dragging && autoSpin) targetRotY += 0.0022 * (CFG.speed || 1.0);
     root.rotation.y += (targetRotY - root.rotation.y) * 0.12;
     root.rotation.x += (targetRotX - root.rotation.x) * 0.12;
     camera.position.z += (targetZ - camera.position.z) * 0.1;
@@ -1112,7 +1141,7 @@ def render_pipeline_3d(height_px: int = 520) -> str:
   <div class="pills" id="pills"></div>
   <div class="panel" id="panel"></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+{get_vendor_script_tag("three")}
 <script>
 (function() {{
   const PHASES = {phases_json};
@@ -1244,6 +1273,365 @@ def render_pipeline_3d(height_px: int = 520) -> str:
   animate();
 
   window.addEventListener("pagehide", () => {{ cancelAnimationFrame(rafId); renderer.dispose(); }});
+}})();
+</script>
+</body>
+</html>"""
+
+
+def render_embedding_landscape_3d(
+    points: list[dict[str, Any]],
+    centroids: list[dict[str, Any]],
+    projection_method: str = "PCA",
+    point_size: float = 0.11,
+    camera_preset: str = "Isometric",
+    perf_preset: str = "Balanced",
+    perf_overrides: Optional[dict[str, Any]] = None,
+    height_px: int = 640,
+) -> str:
+    """Render a GPU-accelerated Three.js BufferGeometry + Points 3D Semantic Embedding Landscape.
+
+    Supports up to 12,034 chunks via progressive drawRange batching, adaptive DPR safeguards,
+    cluster centroid labels, raycast inspection, live FPS monitoring, and GPU buffer disposal.
+    """
+    ov = perf_overrides or {}
+    base_cfg = dict(PERF_PRESETS.get(perf_preset, PERF_PRESETS["Balanced"]))
+    anim_ok = not bool(ov.get("reduced_motion", False))
+    anim_speed = float(ov.get("animation_speed", 1.0))
+    gpu_pref = str(ov.get("gpu_preference", "high-performance"))
+
+    # Compact columnar payload for minimal JSON overhead even at 12,034 points
+    xs = [round(float(p["x"]), 4) for p in points]
+    ys = [round(float(p["y"]), 4) for p in points]
+    zs = [round(float(p["z"]), 4) for p in points]
+    cols = [str(p["color"]) for p in points]
+    seeds = [1 if p.get("is_seed") else 0 for p in points]
+    meta = [
+        [str(p["chunk_id"]), str(p["article_id"]), str(p["cluster"]), str(p["title"])[:64], str(p["snippet"])[:180]]
+        for p in points
+    ]
+
+    payload_json = json.dumps(
+        {
+            "xs": xs,
+            "ys": ys,
+            "zs": zs,
+            "cols": cols,
+            "seeds": seeds,
+            "meta": meta,
+            "centroids": centroids,
+            "method": projection_method,
+            "pointSize": float(point_size),
+            "camPreset": camera_preset,
+            "cfg": {**base_cfg, "animate": anim_ok, "speed": anim_speed, "gpu": gpu_pref, "preset": perf_preset},
+        }
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: #050810; color: #F8FAFC;
+    font-family: "IBM Plex Mono", Consolas, monospace;
+    user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+  }}
+  #wrap {{
+    position: relative; width: 100%; height: 100%;
+    border-radius: 18px; border: 1px solid rgba(0, 217, 255, 0.24);
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #0e182e 0%, #050810 80%);
+  }}
+  canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }}
+  canvas:active {{ cursor: grabbing; }}
+  #hudTop {{
+    position: absolute; left: 12px; top: 12px; right: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    z-index: 14; pointer-events: none;
+  }}
+  .ctrl {{ display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }}
+  .ctrl button {{
+    padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(0, 217, 255, 0.28); background: rgba(11, 17, 32, 0.84);
+    color: #E2E8F0; font: 600 10.5px/1 "IBM Plex Mono", monospace; cursor: pointer;
+    backdrop-filter: blur(8px);
+  }}
+  .ctrl button.active {{ border-color: #00D9FF; color: #00D9FF; }}
+  #fpsBadge {{
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.82); border: 1px solid rgba(16, 185, 129, 0.38);
+    color: #10B981; font-size: 10px;
+  }}
+  #card {{
+    position: absolute; left: 14px; bottom: 14px; max-width: 380px; display: none;
+    padding: 12px 14px; border-radius: 14px;
+    background: rgba(11, 17, 32, 0.94); border: 1px solid rgba(0, 217, 255, 0.45);
+    backdrop-filter: blur(12px); z-index: 18; font-size: 11px; line-height: 1.45;
+  }}
+  #card .meta {{ color: #00D9FF; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.07em; }}
+  #card .ttl {{ font-size: 12.5px; font-weight: 700; color: #F8FAFC; margin: 3px 0 5px; }}
+  #card .snip {{ color: #94A3B8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11.5px; }}
+  #hint {{
+    position: absolute; right: 14px; bottom: 14px;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.8); border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #94A3B8; font-size: 10px; z-index: 12;
+  }}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hudTop">
+    <div class="ctrl">
+      <button id="btnLabels" class="active">Cluster Labels: ON</button>
+      <button id="btnSpin" class="active">Orbit: ON</button>
+      <button id="btnReset">Reset</button>
+      <button id="btnSnap">PNG</button>
+      <button id="btnFs">Fullscreen</button>
+    </div>
+    <div id="fpsBadge">GPU POINTS · Loading...</div>
+  </div>
+  <div id="card"></div>
+  <div id="hint">Click any point to inspect · Drag to orbit · Scroll/Pinch zoom</div>
+</div>
+
+{get_vendor_script_tag("three")}
+<script>
+(function() {{
+  const D = {payload_json};
+  const CFG = D.cfg;
+  const wrap = document.getElementById("wrap");
+  const fpsEl = document.getElementById("fpsBadge");
+  const cardEl = document.getElementById("card");
+  const W = wrap.clientWidth || 920, H = wrap.clientHeight || {height_px};
+  const N = D.xs.length;
+
+  if (typeof THREE === "undefined" || N === 0) {{
+    wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL 3D Embedding Landscape unavailable.</div>';
+    return;
+  }}
+
+  let renderer;
+  try {{
+    renderer = new THREE.WebGLRenderer({{ antialias: N <= 5000, alpha: true, preserveDrawingBuffer: true, powerPreference: CFG.gpu || "high-performance" }});
+  }} catch (e) {{
+    wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL context unavailable on this device.</div>';
+    return;
+  }}
+  let activeDpr = Math.min(window.devicePixelRatio || 1, CFG.max_dpr);
+  renderer.setPixelRatio(activeDpr);
+  renderer.setSize(W, H);
+  wrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050810, 0.025);
+  const camera = new THREE.PerspectiveCamera(48, W / H, 0.05, 160);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  // Subtle 3D reference axes grid
+  const gridHelper = new THREE.GridHelper(12, 16, 0x1e3a5f, 0x0f172a);
+  gridHelper.position.y = -4.2;
+  root.add(gridHelper);
+
+  // Normalize coordinates into [-4.2, 4.2] cube for consistent framing
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < N; i++) {{
+    if (D.xs[i] < minX) minX = D.xs[i]; if (D.xs[i] > maxX) maxX = D.xs[i];
+    if (D.ys[i] < minY) minY = D.ys[i]; if (D.ys[i] > maxY) maxY = D.ys[i];
+    if (D.zs[i] < minZ) minZ = D.zs[i]; if (D.zs[i] > maxZ) maxZ = D.zs[i];
+  }}
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-4);
+  const scaleNorm = 8.4 / span;
+
+  const positions = new Float32Array(N * 3);
+  const colors = new Float32Array(N * 3);
+  const cObj = new THREE.Color();
+  const seedCoords = [];
+
+  for (let i = 0; i < N; i++) {{
+    const x = (D.xs[i] - cx) * scaleNorm;
+    const y = (D.ys[i] - cy) * scaleNorm;
+    const z = (D.zs[i] - cz) * scaleNorm;
+    positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z;
+    cObj.set(D.cols[i]);
+    colors[i * 3] = cObj.r; colors[i * 3 + 1] = cObj.g; colors[i * 3 + 2] = cObj.b;
+    if (D.seeds[i]) seedCoords.push(new THREE.Vector3(x, y, z));
+  }}
+
+  // Soft circular GPU point texture
+  const ptCanvas = document.createElement("canvas");
+  ptCanvas.width = 64; ptCanvas.height = 64;
+  const pctx = ptCanvas.getContext("2d");
+  const grad = pctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.55, "rgba(255,255,255,0.85)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  pctx.fillStyle = grad; pctx.fillRect(0, 0, 64, 64);
+  const ptTex = new THREE.CanvasTexture(ptCanvas);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  // Progressive drawRange loading so large 5K-12K datasets stream smoothly onto GPU
+  let drawnCount = Math.min(N, 600);
+  geo.setDrawRange(0, drawnCount);
+
+  const mat = new THREE.PointsMaterial({{
+    size: D.pointSize,
+    map: ptTex,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    alphaTest: 0.08,
+    depthWrite: false
+  }});
+  const cloud = new THREE.Points(geo, mat);
+  root.add(cloud);
+
+  // Highlight last-query retrieved seeds as bright glowing octahedra
+  if (seedCoords.length > 0) {{
+    const sGeo = new THREE.OctahedronGeometry(0.18, 0);
+    const sMat = new THREE.MeshBasicMaterial({{ color: 0x00d9ff }});
+    const seedInst = new THREE.InstancedMesh(sGeo, sMat, seedCoords.length);
+    const dm = new THREE.Object3D();
+    seedCoords.forEach((v, i) => {{ dm.position.copy(v); dm.updateMatrix(); seedInst.setMatrixAt(i, dm.matrix); }});
+    seedInst.instanceMatrix.needsUpdate = true;
+    root.add(seedInst);
+  }}
+
+  // Intelligent cluster centroid labels
+  const labelSprites = [];
+  D.centroids.forEach(ct => {{
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d");
+    ctx.font = '600 20px "IBM Plex Mono", sans-serif';
+    const txt = `${{ct.label}} (${{ct.count}})`;
+    const tw = Math.ceil(ctx.measureText(txt).width);
+    c.width = tw + 26; c.height = 36;
+    ctx.font = '600 20px "IBM Plex Mono", sans-serif';
+    ctx.fillStyle = "rgba(5, 8, 16, 0.86)";
+    ctx.strokeStyle = ct.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(2, 2, c.width - 4, c.height - 4, 18); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#F8FAFC"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, c.width / 2, c.height / 2 + 1);
+    const tex = new THREE.CanvasTexture(c);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({{ map: tex, transparent: true, depthTest: false }}));
+    sp.scale.set(c.width * 0.011, c.height * 0.011, 1);
+    sp.position.set((ct.x - cx) * scaleNorm, (ct.y - cy) * scaleNorm + 0.55, (ct.z - cz) * scaleNorm);
+    root.add(sp);
+    labelSprites.push(sp);
+  }});
+
+  // Camera perspective presets
+  let targetRotY = 0.45, targetRotX = 0.35, targetZ = 12.2;
+  if (D.camPreset === "Top-Down") {{ targetRotY = 0; targetRotX = 1.42; }}
+  else if (D.camPreset === "Side Profile") {{ targetRotY = 1.57; targetRotX = 0.06; }}
+  camera.position.set(0, 0.4, targetZ);
+
+  let dragging = false, lx = 0, ly = 0, downX = 0, downY = 0, pinchDist = 0;
+  let showLabels = true, autoSpin = CFG.animate;
+  const raycaster = new THREE.Raycaster();
+  raycaster.params.Points.threshold = Math.max(0.16, D.pointSize * 1.4);
+  const mouse = new THREE.Vector2(-99, -99);
+
+  document.getElementById("btnLabels").addEventListener("click", e => {{
+    showLabels = !showLabels;
+    e.target.textContent = showLabels ? "Cluster Labels: ON" : "Cluster Labels: OFF";
+    e.target.classList.toggle("active", showLabels);
+    labelSprites.forEach(s => s.visible = showLabels);
+  }});
+  document.getElementById("btnSpin").addEventListener("click", e => {{
+    autoSpin = !autoSpin;
+    e.target.textContent = autoSpin ? "Orbit: ON" : "Orbit: OFF";
+    e.target.classList.toggle("active", autoSpin);
+  }});
+  document.getElementById("btnReset").addEventListener("click", () => {{
+    targetRotY = 0.45; targetRotX = 0.35; targetZ = 12.2; cardEl.style.display = "none";
+  }});
+  document.getElementById("btnSnap").addEventListener("click", () => {{
+    renderer.render(scene, camera);
+    const a = document.createElement("a"); a.download = "pubgraph3d_embeddings.png"; a.href = renderer.domElement.toDataURL("image/png"); a.click();
+  }});
+  document.getElementById("btnFs").addEventListener("click", () => {{
+    if (!document.fullscreenElement) wrap.requestFullscreen?.(); else document.exitFullscreen?.();
+  }});
+
+  renderer.domElement.addEventListener("pointerdown", e => {{ dragging = true; lx = downX = e.clientX; ly = downY = e.clientY; }});
+  window.addEventListener("pointerup", e => {{
+    if (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 5) {{
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObject(cloud, false);
+      if (hits.length > 0 && hits[0].index !== undefined) {{
+        const m = D.meta[hits[0].index];
+        cardEl.innerHTML = `<div class="meta">${{m[2]}} · Article ${{m[1]}} · ${{m[0]}}</div><div class="ttl">${{m[3]}}</div><div class="snip">${{m[4]}}...</div>`;
+        cardEl.style.display = "block";
+      }}
+    }}
+    dragging = false;
+  }});
+  window.addEventListener("pointermove", e => {{
+    if (!dragging) return;
+    targetRotY += (e.clientX - lx) * 0.0065;
+    targetRotX = Math.max(-1.45, Math.min(1.45, targetRotX + (e.clientY - ly) * 0.0065));
+    lx = e.clientX; ly = e.clientY;
+  }});
+  renderer.domElement.addEventListener("wheel", e => {{
+    e.preventDefault(); targetZ = Math.max(4.5, Math.min(28, targetZ + e.deltaY * 0.008));
+  }}, {{ passive: false }});
+  renderer.domElement.addEventListener("touchstart", e => {{
+    if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }}, {{ passive: true }});
+  renderer.domElement.addEventListener("touchmove", e => {{
+    if (e.touches.length === 2 && pinchDist > 0) {{
+      e.preventDefault();
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      targetZ = Math.max(4.5, Math.min(28, targetZ - (d - pinchDist) * 0.025));
+      pinchDist = d;
+    }}
+  }}, {{ passive: false }});
+
+  let frames = 0, lastT = performance.now(), lowFpsStreak = 0, rafId = 0;
+  function animate() {{
+    rafId = requestAnimationFrame(animate);
+    frames++;
+    if (drawnCount < N) {{
+      drawnCount = Math.min(N, drawnCount + Math.max(400, Math.ceil(N / 12)));
+      geo.setDrawRange(0, drawnCount);
+    }}
+    const now = performance.now();
+    if (now - lastT >= 750) {{
+      const fps = Math.round((frames * 1000) / (now - lastT));
+      // Automatic performance safeguard: step down DPR if FPS drops below 24
+      if (fps < 24 && activeDpr > 1.0) {{
+        lowFpsStreak++;
+        if (lowFpsStreak >= 2) {{ activeDpr = 1.0; renderer.setPixelRatio(1.0); }}
+      }}
+      fpsEl.textContent = `${{D.method}} GPU · ${{drawnCount.toLocaleString()}}/${{N.toLocaleString()}} pts · ${{fps}} FPS`;
+      frames = 0; lastT = now;
+    }}
+    if (!dragging && autoSpin) targetRotY += 0.002 * (CFG.speed || 1.0);
+    root.rotation.y += (targetRotY - root.rotation.y) * 0.12;
+    root.rotation.x += (targetRotX - root.rotation.x) * 0.12;
+    camera.position.z += (targetZ - camera.position.z) * 0.1;
+    renderer.render(scene, camera);
+  }}
+  animate();
+
+  window.addEventListener("pagehide", () => {{
+    cancelAnimationFrame(rafId);
+    geo.dispose(); mat.dispose(); ptTex.dispose();
+    renderer.dispose();
+  }});
 }})();
 </script>
 </body>

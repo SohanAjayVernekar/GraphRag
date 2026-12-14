@@ -34,17 +34,36 @@
 </p>
 
 <p>
-  <a href="#project-overview">Overview</a> &nbsp;·&nbsp;
-  <a href="#key-features">Features</a> &nbsp;·&nbsp;
-  <a href="#system-architecture">Architecture</a> &nbsp;·&nbsp;
-  <a href="#getting-started">Getting Started</a> &nbsp;·&nbsp;
+  <a href="#interactive-demo-and-showcase"><strong>Watch 3D Demo</strong></a> &nbsp;·&nbsp;
+  <a href="docs/DEMO.md"><strong>Public Demo Guide</strong></a> &nbsp;·&nbsp;
+  <a href="docs/index.html"><strong>Standalone 3D Preview</strong></a> &nbsp;·&nbsp;
+  <a href="docs/DEPLOYMENT.md"><strong>Cloud Deployment</strong></a> &nbsp;·&nbsp;
+  <a href="#getting-started">Run Locally</a> &nbsp;·&nbsp;
   <a href="#dataset-and-evaluation">Benchmarks</a> &nbsp;·&nbsp;
-  <a href="docs/ARCHITECTURE.md">Architecture Docs</a> &nbsp;·&nbsp;
-  <a href="docs/GETTING_STARTED.md">Setup Guide</a> &nbsp;·&nbsp;
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="docs/ARCHITECTURE.md">Architecture</a>
 </p>
 
 </div>
+
+---
+
+## Interactive Demo and Showcase
+
+<div align="center">
+
+![PubGraph 3D Interactive Knowledge Universe Demo](docs/assets/demo/pubgraph3d_demo.gif)
+
+<p><em>Live capture of the InstancedMesh 3D Knowledge Universe orbiting Force-Directed &amp; Galaxy Cluster layouts (measured at 70–144 FPS).</em></p>
+
+<p>
+  <a href="docs/DEMO.md"><img src="https://img.shields.io/badge/Launch%20Public%20Demo%20Mode-00D9FF?style=for-the-badge&logo=streamlit&logoColor=050810" alt="Public Demo Mode" /></a>
+  <a href="docs/index.html"><img src="https://img.shields.io/badge/Explore%20Standalone%203D%20Graph-8B5CF6?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Standalone 3D Graph" /></a>
+  <a href="docs/DEPLOYMENT.md"><img src="https://img.shields.io/badge/Deploy%20Free%20on%20Cloud-10B981?style=for-the-badge&logo=docker&logoColor=white" alt="Cloud Deployment" /></a>
+</p>
+
+</div>
+
+> **Zero-Setup Exploration**: Run `DEMO_MODE=true streamlit run app.py` (or deploy to Streamlit Community Cloud / Hugging Face Spaces with `DEMO_MODE="true"`) to explore the curated read-only biomedical graph, cached Q&amp;A replay, GPU 3D embeddings, and 3Dmol.js molecular viewer with **no Neo4j database or API keys required**. For a static browser-only preview, open [`docs/index.html`](docs/index.html) or enable GitHub Pages on `/docs` (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
 
 ---
 
@@ -277,22 +296,27 @@ erDiagram
 
 ## Screenshots and Demonstration
 
-All screenshots below are genuine live captures from **PubGraph 3D** running against Neo4j 5.26 (`5,000` PubMed abstracts, `12,034` chunks, `71,291` entities, `229,044` relationships) at `1440×900`.
+All screenshots below are genuine live captures from **PubGraph 3D** running against Neo4j 5.26 (`5,000` PubMed abstracts, `12,034` chunks, `71,291` entities, `229,044` relationships) using local vendored Three.js, Chart.js, and 3Dmol.js inside `st.iframe`.
 
-### 3D Scientific Landing Page
-![PubGraph 3D Landing Page](docs/assets/screenshots/landing_3d.png)
+| 3D Scientific Landing Page | Research Command Center (Overview) |
+|---|---|
+| ![Landing Page](docs/assets/demo/01_landing_page.png) | ![Research Dashboard](docs/assets/demo/02_research_dashboard.png) |
 
-### Research Command Center — Live Overview Dashboard
-![PubGraph 3D Overview Dashboard](docs/assets/screenshots/overview_dashboard.png)
+| Advanced 3D Knowledge Universe | AI Research Assistant & 6-Stage Replay |
+|---|---|
+| ![3D Knowledge Universe](docs/assets/demo/03_knowledge_universe_3d.png) | ![AI Research Assistant](docs/assets/demo/04_ai_research_assistant.png) |
 
-### Advanced 3D Knowledge Universe (InstancedMesh · 7 Layout Modes · Live FPS HUD)
-![PubGraph 3D Knowledge Universe](docs/assets/screenshots/knowledge_universe_3d.png)
+| 3D GPU Semantic Embedding Landscape (2,000 pts · 73 FPS) | Molecular Explorer (4CFF Human AMPK · 3Dmol.js) |
+|---|---|
+| ![3D Semantic Embedding Landscape](docs/assets/demo/05_semantic_embedding_landscape.png) | ![Molecular Explorer](docs/assets/demo/06_molecular_explorer.png) |
 
-### 3D Semantic Embedding Landscape (384-Dim Neo4j Vectors Projected to 3D)
-![PubGraph 3D Semantic Embedding Landscape](docs/assets/screenshots/semantic_landscape_3d.png)
+| Research Analytics & Animated Benchmarks | Responsive Mobile Interface (390×844) |
+|---|---|
+| ![Research Analytics](docs/assets/demo/07_research_analytics.png) | ![Mobile Interface](docs/assets/demo/08_mobile_interface.png) |
 
-### Interactive 3D 5-Phase Pipeline Architecture
-![PubGraph 3D Pipeline Architecture](docs/assets/screenshots/architecture_3d.png)
+| Interactive 3D 5-Phase Pipeline Architecture | Offline Local Assets & Performance Settings |
+|---|---|
+| ![3D Pipeline Architecture](docs/assets/screenshots/architecture_3d.png) | ![Performance Settings](docs/assets/screenshots/performance_settings.png) |
 
 ---
 
@@ -558,7 +582,8 @@ Evaluated on **200** aligned PubMedQA questions for retrieval and **30** questio
 
 - [x] Add GitHub Actions CI pipeline for automated `pytest` and syntax checks
 - [ ] Add lean `requirements-cloud.txt` and Neo4j AuraDB Free deployment guide for 24/7 cloud hosting
-- [ ] Migrate `st.components.v1.html` calls to `st.iframe` ahead of Streamlit's 2026 deprecation window
+- [x] Migrate `st.components.v1.html` calls to `st.iframe` via a backward-compatible utility (`ui/runtime.py`)
+- [x] Bundle Three.js `0.160.0`, Chart.js `4.4.3`, and 3Dmol.js `2.4.2` locally under `static/vendor/` for offline-first rendering
 - [x] Capture and commit high-resolution screenshots of the live PubGraph 3D UI under `docs/assets/screenshots/`
 
 ### Research Extensions

@@ -7,15 +7,15 @@ import json
 import os
 from pathlib import Path
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 import pandas as pd
 import plotly.graph_objects as go
 from pyvis.network import Network
 import streamlit as st
-import streamlit.components.v1 as components
 
 from src.config import settings
+from src.demo_data import DEMO_ANALYTICS, build_demo_embedding_df, match_demo_qa
 from ui.charts import (
     render_animated_bar_chart,
     render_animated_donut_chart,
@@ -23,9 +23,18 @@ from ui.charts import (
     render_animated_scores_chart,
 )
 from ui.molecular import VERIFIED_PDB_EXAMPLES, render_molecular_viewer
+from ui.runtime import (
+    DEFAULT_PERF_SETTINGS,
+    load_ui_preferences,
+    render_html_frame,
+    save_ui_preferences,
+    vendor_assets_status,
+)
 from ui.scene3d import (
+    EMBEDDING_PRESETS,
     LAYOUT_MODES,
     PERF_PRESETS,
+    render_embedding_landscape_3d,
     render_hero_3d_model,
     render_pipeline_3d,
     render_retrieval_replay_3d,
@@ -54,6 +63,17 @@ ENTITY_COLORS = {
 
 DEMO_USERNAME = os.getenv("APP_USERNAME", "researcher")
 DEMO_PASSWORD = os.getenv("APP_PASSWORD", "graphrag123")
+ENV_DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() in ("1", "true", "yes")
+MAX_LIVE_QUERIES_PER_SESSION = int(os.getenv("PUBLIC_MAX_QUERIES", "10"))
+
+
+def is_demo_mode(analytics: Optional[dict[str, Any]] = None) -> bool:
+    """Return True when Public Demo Mode is enabled via env, toggle, or Neo4j fallback."""
+    if ENV_DEMO_MODE or st.session_state.get("demo_mode", False):
+        return True
+    if analytics is not None and analytics.get("is_demo"):
+        return True
+    return False
 
 
 BRAND = (
@@ -71,7 +91,7 @@ THEME_ACCENTS = {
 
 def inject_mobile_meta() -> None:
     """Inject iOS Safari / Android / PWA meta tags into parent document head."""
-    components.html(
+    render_html_frame(
         """
         <script>
         (function() {
@@ -104,7 +124,7 @@ def inject_mobile_meta() -> None:
 def render_copy_button(text: str, label: str = "Copy answer") -> None:
     """Render a cross-OS (including iOS Safari) copy-to-clipboard button."""
     payload = json.dumps(text)
-    components.html(
+    render_html_frame(
         f"""
         <style>
           body {{ margin: 0; background: transparent; font-family: system-ui, -apple-system, sans-serif; }}
@@ -248,7 +268,7 @@ def get_graph_analytics() -> dict[str, Any]:
             "preview_subgraph": {"nodes": list(nodes_map.values()), "edges": edges},
         }
     except Exception:
-        return {"counts": {}, "entity_types": [], "preview_subgraph": {"nodes": [], "edges": []}}
+        return {**DEMO_ANALYTICS, "is_demo": True}
 
 
 @st.cache_data
@@ -392,12 +412,17 @@ def _active_model_name() -> str:
 
 def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None:
     """Render sleek top status ribbon inside the authenticated workspace (no duplicate logo)."""
+    demo_active = is_demo_mode(analytics)
     counts = analytics.get("counts", {})
-    neo4j_ok = bool(counts)
-    status_label = f"● Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "○ Neo4j Offline"
-    status_cls = "ws-chip live" if neo4j_ok else "ws-chip"
-    model_name = _active_model_name()
-    provider_label = "Ollama Cloud" if settings.llm_provider == "ollama_cloud" else settings.llm_provider.upper()
+    neo4j_ok = bool(counts) and not demo_active
+    status_label = (
+        "✦ Public Demo Mode · Read-Only Curated Data"
+        if demo_active
+        else (f"● Neo4j Live · {counts.get('articles', 0):,} papers" if neo4j_ok else "○ Neo4j Offline")
+    )
+    status_cls = "ws-chip live" if (neo4j_ok or demo_active) else "ws-chip"
+    model_name = "Cached Demo Answers" if demo_active else _active_model_name()
+    provider_label = "DEMO" if demo_active else ("Ollama Cloud" if settings.llm_provider == "ollama_cloud" else settings.llm_provider.upper())
     user_label = st.session_state.get("username", DEMO_USERNAME)
     st.markdown(
         f"""
@@ -414,6 +439,11 @@ def render_workspace_header(active_page: str, analytics: dict[str, Any]) -> None
         """,
         unsafe_allow_html=True,
     )
+    if demo_active:
+        st.info(
+            "**Public Demo Mode (Read-Only)**: Exploring a curated PubMedQA subset with clearly labeled "
+            "precomputed answers—no API keys or live Neo4j database required."
+        )
 
 
 def render_cover_page() -> None:
@@ -470,7 +500,7 @@ def render_cover_page() -> None:
             st.session_state["auth_stage"] = "login"
             st.rerun()
     with illustration:
-        components.html(
+        render_html_frame(
             render_hero_3d_model(
                 height_px=580,
                 perf_preset=st.session_state.get("perf_preset", "Balanced"),
@@ -541,7 +571,7 @@ def render_cover_page() -> None:
         unsafe_allow_html=True,
     )
     render_site_footer(workspace=False)
-    components.html(
+    render_html_frame(
         """
         <script>
         (function() {
@@ -676,9 +706,9 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
     with hero_r:
         preview_sub = analytics.get("preview_subgraph", {"nodes": [], "edges": []})
         if preview_sub.get("nodes"):
-            components.html(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=380), height=388, scrolling=False)
+            render_html_frame(render_subgraph_3d(preview_sub, ENTITY_COLORS, height_px=380), height=388, scrolling=False)
         else:
-            components.html(render_hero_3d_model(height_px=380), height=388, scrolling=False)
+            render_html_frame(render_hero_3d_model(height_px=380), height=388, scrolling=False)
 
     st.write("")
 
@@ -723,7 +753,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
             st.markdown("#### Entity distribution")
             typed_rows = [r for r in ent_rows if r["type"] != "Biomedical Concept"][:5]
             if typed_rows:
-                components.html(
+                render_html_frame(
                     render_animated_donut_chart(
                         labels=[r["type"] for r in typed_rows],
                         values=[int(r["cnt"]) for r in typed_rows],
@@ -752,7 +782,7 @@ def render_overview_page(analytics: dict[str, Any]) -> None:
                 ]:
                     row = df[df["mode"] == mode].iloc[0]
                     series.append({"name": name, "color": color, "values": [float(row[m]) for m in metrics]})
-                components.html(
+                render_html_frame(
                     render_animated_scores_chart(x_labels=x_labels, series=series, height_px=400),
                     height=408,
                     scrolling=False,
@@ -838,84 +868,118 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
     gds_rerank = retrieval_mode == "Hybrid + Graph + GDS"
 
     if run_clicked and query.strip():
-        pipeline = get_pipeline()
         cleaned_query = query.strip()
-        with st.spinner("Retrieving subgraph & generating grounded answer..."):
-            t0 = time.perf_counter()
-            details = pipeline.retrieve_with_details(
-                query=cleaned_query,
-                top_k=top_k,
-                expand_graph=expand_graph,
-                decompose=decompose,
-                gds_rerank=gds_rerank,
-                gds_algorithm=gds_algorithm,
-                hybrid_search=hybrid_search,
-                include_subgraph=True,
-            )
-            t_ret = time.perf_counter() - t0
-
-        st.session_state["last_result"] = {
-            "query": cleaned_query,
-            "details": details,
-            "t_ret": t_ret,
-            "compare_mode": compare_mode,
-        }
-
-        if not compare_mode:
-            stream_box = st.empty()
-            t1 = time.perf_counter()
-            acc = ""
-            for tok in pipeline.generate_stream(cleaned_query, details["chunks"]):
-                acc += tok
-                stream_box.markdown(
-                    f'<div class="vx-answer-panel"><b>Synthesized Answer</b><br>{html_lib.escape(acc).replace(chr(10), "<br>")}</div>',
-                    unsafe_allow_html=True,
-                )
-            t_gen = time.perf_counter() - t1
-            answer = acc.strip()
-            baseline_answer = None
-        else:
-            t1 = time.perf_counter()
-            answer = pipeline.generate(cleaned_query, details["chunks"])
-            base_details = pipeline.retrieve_with_details(
-                query=cleaned_query,
-                top_k=top_k,
-                expand_graph=False,
-                decompose=False,
-                gds_rerank=False,
-                hybrid_search=False,
-                include_subgraph=False,
-            )
-            baseline_answer = pipeline.generate(cleaned_query, base_details["chunks"])
-            t_gen = time.perf_counter() - t1
-
-        grounding = pipeline.compute_groundedness(answer, details["chunks"])
-        st.session_state["last_result"].update(
-            {
-                "answer": answer,
-                "t_gen": t_gen,
-                "grounding": grounding,
-                "baseline_answer": baseline_answer,
-                "streamed_once": not compare_mode,
+        demo_active = is_demo_mode(analytics)
+        if demo_active:
+            demo_res = match_demo_qa(cleaned_query)
+            st.session_state["last_result"] = {
+                **demo_res,
+                "compare_mode": compare_mode,
+                "streamed_once": False,
             }
-        )
-        history = st.session_state.setdefault("query_history", [])
-        history.insert(
-            0,
-            {
-                "timestamp": time.strftime("%H:%M:%S"),
+            history = st.session_state.setdefault("query_history", [])
+            history.insert(
+                0,
+                {
+                    "timestamp": time.strftime("%H:%M:%S"),
+                    "query": cleaned_query,
+                    "mode": "Public Demo (Cached)",
+                    "t_ret": demo_res["t_ret"],
+                    "t_gen": demo_res["t_gen"],
+                    "grounded_pct": int(round(demo_res["grounding"]["grounded_ratio"] * 100)),
+                    "nodes": len(demo_res["details"]["subgraph"]["nodes"]),
+                    "edges": len(demo_res["details"]["subgraph"]["edges"]),
+                    "chunks_count": len(demo_res["details"]["chunks"]),
+                    "answer": demo_res["answer"],
+                    "result_snapshot": dict(st.session_state["last_result"]),
+                },
+            )
+        else:
+            live_count = st.session_state.get("live_query_count", 0)
+            if live_count >= MAX_LIVE_QUERIES_PER_SESSION:
+                st.warning(
+                    f"Session rate limit reached ({MAX_LIVE_QUERIES_PER_SESSION} live AI queries). "
+                    "Switch to **Public Demo Mode** in System status to continue exploring cached biomedical queries."
+                )
+                return
+            st.session_state["live_query_count"] = live_count + 1
+            pipeline = get_pipeline()
+            with st.spinner("Retrieving subgraph & generating grounded answer..."):
+                t0 = time.perf_counter()
+                details = pipeline.retrieve_with_details(
+                    query=cleaned_query,
+                    top_k=top_k,
+                    expand_graph=expand_graph,
+                    decompose=decompose,
+                    gds_rerank=gds_rerank,
+                    gds_algorithm=gds_algorithm,
+                    hybrid_search=hybrid_search,
+                    include_subgraph=True,
+                )
+                t_ret = time.perf_counter() - t0
+
+            st.session_state["last_result"] = {
                 "query": cleaned_query,
-                "mode": retrieval_mode,
-                "t_ret": round(t_ret, 2),
-                "t_gen": round(t_gen, 2),
-                "grounded_pct": int(round(grounding["grounded_ratio"] * 100)),
-                "nodes": len(details["subgraph"]["nodes"]),
-                "edges": len(details["subgraph"]["edges"]),
-                "chunks_count": len(details["chunks"]),
-                "answer": answer,
-                "result_snapshot": dict(st.session_state["last_result"]),
-            },
-        )
+                "details": details,
+                "t_ret": t_ret,
+                "compare_mode": compare_mode,
+            }
+
+            if not compare_mode:
+                stream_box = st.empty()
+                t1 = time.perf_counter()
+                acc = ""
+                for tok in pipeline.generate_stream(cleaned_query, details["chunks"]):
+                    acc += tok
+                    stream_box.markdown(
+                        f'<div class="vx-answer-panel"><b>Synthesized Answer</b><br>{html_lib.escape(acc).replace(chr(10), "<br>")}</div>',
+                        unsafe_allow_html=True,
+                    )
+                t_gen = time.perf_counter() - t1
+                answer = acc.strip()
+                baseline_answer = None
+            else:
+                t1 = time.perf_counter()
+                answer = pipeline.generate(cleaned_query, details["chunks"])
+                base_details = pipeline.retrieve_with_details(
+                    query=cleaned_query,
+                    top_k=top_k,
+                    expand_graph=False,
+                    decompose=False,
+                    gds_rerank=False,
+                    hybrid_search=False,
+                    include_subgraph=False,
+                )
+                baseline_answer = pipeline.generate(cleaned_query, base_details["chunks"])
+                t_gen = time.perf_counter() - t1
+
+            grounding = pipeline.compute_groundedness(answer, details["chunks"])
+            st.session_state["last_result"].update(
+                {
+                    "answer": answer,
+                    "t_gen": t_gen,
+                    "grounding": grounding,
+                    "baseline_answer": baseline_answer,
+                    "streamed_once": not compare_mode,
+                }
+            )
+            history = st.session_state.setdefault("query_history", [])
+            history.insert(
+                0,
+                {
+                    "timestamp": time.strftime("%H:%M:%S"),
+                    "query": cleaned_query,
+                    "mode": retrieval_mode,
+                    "t_ret": round(t_ret, 2),
+                    "t_gen": round(t_gen, 2),
+                    "grounded_pct": int(round(grounding["grounded_ratio"] * 100)),
+                    "nodes": len(details["subgraph"]["nodes"]),
+                    "edges": len(details["subgraph"]["edges"]),
+                    "chunks_count": len(details["chunks"]),
+                    "answer": answer,
+                    "result_snapshot": dict(st.session_state["last_result"]),
+                },
+            )
     elif "last_result" in st.session_state:
         st.session_state["last_result"]["streamed_once"] = False
 
@@ -955,7 +1019,7 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
-    components.html(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
+    render_html_frame(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
 
     st.markdown(
         f"""
@@ -1050,7 +1114,7 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
 
         if subgraph.get("nodes"):
             if graph_view == "3D Interactive":
-                components.html(
+                render_html_frame(
                     render_subgraph_3d(
                         subgraph,
                         ENTITY_COLORS,
@@ -1059,12 +1123,13 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
                         perf_preset=perf_preset,
                         rel_filter=rel_filter,
                         animations_enabled=st.session_state.get("animations_enabled", True),
+                        perf_overrides=st.session_state.get("perf_settings"),
                     ),
                     height=688,
                     scrolling=False,
                 )
             else:
-                components.html(render_pyvis_subgraph(subgraph, height_px=660), height=670, scrolling=False)
+                render_html_frame(render_pyvis_subgraph(subgraph, height_px=660), height=670, scrolling=False)
         else:
             st.info("No graph nodes available.")
 
@@ -1174,7 +1239,7 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                     }
                     for idx, (_, row) in enumerate(df.iterrows())
                 ]
-                components.html(
+                render_html_frame(
                     render_animated_bar_chart(x_labels=labels, series=bar_series, height_px=440),
                     height=448,
                     scrolling=False,
@@ -1193,7 +1258,7 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                     }
                     for idx, (_, row) in enumerate(df.iterrows())
                 ]
-                components.html(
+                render_html_frame(
                     render_animated_radar_chart(axis_labels=radar_labels, series=radar_series, height_px=440),
                     height=448,
                     scrolling=False,
@@ -1284,8 +1349,8 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
 
 
 @st.cache_data(ttl=600)
-def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.DataFrame:
-    """Fetch real 384-dim chunk embeddings from Neo4j and project them into 3D via PCA + KMeans."""
+def get_embedding_landscape_3d(limit: int = 750, method: str = "PCA", n_clusters: int = 6) -> pd.DataFrame:
+    """Fetch real 384-dim chunk embeddings from Neo4j and project them into 3D via PCA or UMAP + KMeans."""
     import numpy as np
     from sklearn.cluster import KMeans
     from sklearn.decomposition import PCA
@@ -1300,7 +1365,7 @@ def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.Data
                 RETURN c.chunk_id AS chunk_id, a.article_id AS article_id,
                        coalesce(a.title, a.article_id) AS title,
                        coalesce(a.source, 'pubmed') AS source,
-                       left(coalesce(c.text, ''), 260) AS snippet,
+                       left(coalesce(c.text, ''), 220) AS snippet,
                        c.embedding AS embedding
                 LIMIT $limit
                 """,
@@ -1311,7 +1376,20 @@ def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.Data
         return pd.DataFrame()
 
     mat = np.asarray([r["embedding"] for r in rows], dtype=np.float32)
-    coords = PCA(n_components=3, random_state=42).fit_transform(mat)
+    used_method = method.upper()
+    if used_method == "UMAP" and len(rows) >= 20:
+        try:
+            import umap
+
+            reducer = umap.UMAP(n_components=3, n_neighbors=15, min_dist=0.15, metric="cosine", random_state=42)
+            coords = reducer.fit_transform(mat)
+        except Exception:
+            coords = PCA(n_components=3, random_state=42).fit_transform(mat)
+            used_method = "PCA"
+    else:
+        coords = PCA(n_components=3, random_state=42).fit_transform(mat)
+        used_method = "PCA"
+
     k = min(n_clusters, len(rows))
     clusters = KMeans(n_clusters=k, random_state=42, n_init="auto").fit_predict(mat)
 
@@ -1323,6 +1401,7 @@ def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.Data
             "source": [str(r["source"]) for r in rows],
             "snippet": [str(r["snippet"]) for r in rows],
             "cluster": [f"Topic Cluster {c + 1}" for c in clusters],
+            "method": used_method,
             "x": coords[:, 0],
             "y": coords[:, 1],
             "z": coords[:, 2],
@@ -1331,33 +1410,51 @@ def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.Data
 
 
 def render_umap_page(analytics: dict[str, Any]) -> None:
-    """Page 5: 3D Semantic Embedding Landscape + 2D UMAP Projection."""
+    """Page 5: GPU-Accelerated 3D Semantic Embedding Landscape (up to 12,034 chunks) + 2D UMAP."""
     render_page_header(
         "Semantic embedding landscape",
-        "Explore 384-dimensional biomedical chunk embeddings projected into interactive 3D space alongside the 2D UMAP map.",
+        "GPU-accelerated Three.js 3D point cloud of 384-dimensional biomedical embeddings (250 to 12,034 chunks) with PCA/UMAP projection.",
         analytics,
     )
-    tab3d, tab2d = st.tabs(["3D Embedding Landscape (Live Neo4j)", "2D UMAP Projection"])
+    tab3d, tab2d = st.tabs(["3D GPU Embedding Landscape (Live Neo4j)", "2D UMAP Projection"])
 
     with tab3d:
         st.caption(
-            "Scientific note: This 3D landscape is a PCA dimensionality reduction of the original 384-dimensional "
-            "`all-MiniLM-L6-v2` vectors stored in Neo4j. Dimensionality reduction summarizes global structure and does "
-            "not preserve every pairwise distance from the full embedding space."
+            "Scientific note: This 3D point cloud is a dimensionality-reduced projection (PCA or UMAP) of the original "
+            "384-dimensional `all-MiniLM-L6-v2` embeddings in Neo4j. It summarizes global topic structure and does not "
+            "preserve every pairwise relationship from the full 384-dimensional space."
         )
-        ctrl1, ctrl2, ctrl3 = st.columns([1.4, 1.0, 1.0])
-        with ctrl1:
-            search_kw = st.text_input("Filter passages by keyword", placeholder="e.g., cancer, insulin, therapy, cell")
-        with ctrl2:
-            sample_n = st.selectbox("Sample passages", [250, 450, 750], index=1)
-        with ctrl3:
+        prefs = st.session_state.get("perf_settings", DEFAULT_PERF_SETTINGS)
+        preset_keys = list(EMBEDDING_PRESETS.keys())
+        default_preset = prefs.get("embedding_preset", "Balanced (750)")
+        if default_preset not in preset_keys:
+            default_preset = "Balanced (750)"
+
+        c1, c2, c3, c4 = st.columns([1.2, 0.9, 0.9, 0.9])
+        with c1:
+            emb_preset = st.selectbox("Dataset scale preset", preset_keys, index=preset_keys.index(default_preset))
+            sample_n = EMBEDDING_PRESETS[emb_preset]
+        with c2:
+            proj_method = st.selectbox("3D Projection", ["PCA", "UMAP"], index=0)
+        with c3:
             cam_view = st.selectbox("Camera perspective", ["Isometric", "Top-Down", "Side Profile"])
+        with c4:
+            pt_size = st.slider("Point size", min_value=0.05, max_value=0.24, value=0.11, step=0.01)
+
+        search_kw = st.text_input("Filter passages by keyword", placeholder="e.g., cancer, insulin, therapy, mitochondria")
+
+        if proj_method == "UMAP" and sample_n > 2000:
+            st.caption("UMAP over >2,000 vectors may take 15–40s on first run (cached for 10 minutes thereafter). Switch to PCA for instant projection.")
 
         try:
-            df3d = get_embedding_landscape_3d(limit=sample_n)
+            if is_demo_mode(analytics):
+                df3d = build_demo_embedding_df()
+            else:
+                with st.spinner(f"Projecting {sample_n:,} embeddings via {proj_method}..."):
+                    df3d = get_embedding_landscape_3d(limit=sample_n, method=proj_method)
         except Exception as exc:
-            st.warning(f"Could not load 384-dim embeddings from Neo4j ({exc}).")
-            df3d = pd.DataFrame()
+            st.info(f"Live Neo4j embeddings unavailable ({exc}). Displaying curated read-only demo embedding landscape.")
+            df3d = build_demo_embedding_df()
 
         if not df3d.empty:
             cluster_opts = sorted(df3d["cluster"].unique().tolist())
@@ -1371,60 +1468,52 @@ def render_umap_page(analytics: dict[str, Any]) -> None:
                 ]
 
             palette = ["#00D9FF", "#8B5CF6", "#10B981", "#F59E0B", "#F43F5E", "#38BDF8"]
-            fig = go.Figure()
-            for idx, cl in enumerate(sorted(filtered["cluster"].unique().tolist())):
-                sub = filtered[filtered["cluster"] == cl]
-                fig.add_trace(
-                    go.Scatter3d(
-                        x=sub["x"],
-                        y=sub["y"],
-                        z=sub["z"],
-                        mode="markers",
-                        name=f"{cl} ({len(sub)})",
-                        text=sub["title"],
-                        customdata=sub[["article_id", "snippet"]],
-                        hovertemplate="<b>%{text}</b><br>Article %{customdata[0]}<br>%{customdata[1]}<extra></extra>",
-                        marker=dict(size=4.5, color=palette[idx % len(palette)], opacity=0.86),
-                    )
+            color_map = {cl: palette[i % len(palette)] for i, cl in enumerate(cluster_opts)}
+            saved = st.session_state.get("last_result")
+            ret_ids = {c["chunk_id"] for c in saved["details"].get("chunks", [])} if saved else set()
+
+            points_payload = [
+                {
+                    "chunk_id": r["chunk_id"],
+                    "article_id": r["article_id"],
+                    "cluster": r["cluster"],
+                    "title": r["title"],
+                    "snippet": r["snippet"],
+                    "x": r["x"],
+                    "y": r["y"],
+                    "z": r["z"],
+                    "color": color_map.get(r["cluster"], "#00D9FF"),
+                    "is_seed": r["chunk_id"] in ret_ids,
+                }
+                for _, r in filtered.iterrows()
+            ]
+            centroids_payload = []
+            for cl, grp in filtered.groupby("cluster"):
+                centroids_payload.append(
+                    {
+                        "label": cl,
+                        "count": int(len(grp)),
+                        "color": color_map.get(cl, "#00D9FF"),
+                        "x": float(grp["x"].mean()),
+                        "y": float(grp["y"].mean()),
+                        "z": float(grp["z"].mean()),
+                    }
                 )
 
-            # Highlight retrieved chunks from the latest query if present
-            saved = st.session_state.get("last_result")
-            if saved:
-                ret_ids = {c["chunk_id"] for c in saved["details"].get("chunks", [])}
-                matched_ret = df3d[df3d["chunk_id"].isin(ret_ids)]
-                if not matched_ret.empty:
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=matched_ret["x"],
-                            y=matched_ret["y"],
-                            z=matched_ret["z"],
-                            mode="markers",
-                            name="Last Query Retrieved Seeds",
-                            text=matched_ret["title"],
-                            marker=dict(size=9, color="#F8FAFC", symbol="diamond", line=dict(color="#00D9FF", width=2)),
-                        )
-                    )
-
-            cam_eye = (
-                dict(x=0.05, y=0.05, z=2.2)
-                if cam_view == "Top-Down"
-                else (dict(x=2.2, y=0.1, z=0.1) if cam_view == "Side Profile" else dict(x=1.45, y=1.45, z=1.25))
-            )
-            fig.update_layout(
-                paper_bgcolor="rgba(5,8,16,0.95)",
-                height=640,
-                margin=dict(l=0, r=0, t=10, b=0),
-                legend=dict(orientation="h", y=-0.04, font=dict(color="#E2E8F0")),
-                scene=dict(
-                    bgcolor="#050810",
-                    camera=dict(eye=cam_eye),
-                    xaxis=dict(title="PC1", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
-                    yaxis=dict(title="PC2", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
-                    zaxis=dict(title="PC3", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
+            render_html_frame(
+                render_embedding_landscape_3d(
+                    points=points_payload,
+                    centroids=centroids_payload,
+                    projection_method=str(df3d["method"].iloc[0]),
+                    point_size=pt_size,
+                    camera_preset=cam_view,
+                    perf_preset=prefs.get("perf_preset", "Balanced"),
+                    perf_overrides=prefs,
+                    height_px=640,
                 ),
+                height=648,
+                scrolling=False,
             )
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
             if not filtered.empty:
                 picked = st.selectbox(
@@ -1447,7 +1536,7 @@ def render_umap_page(analytics: dict[str, Any]) -> None:
             html_path = settings.outputs_dir / "semantic_chunks_umap.html"
             png_path = settings.outputs_dir / "semantic_chunks_umap.png"
             if html_path.exists():
-                components.html(html_path.read_text(encoding="utf-8"), height=740, scrolling=True)
+                render_html_frame(html_path.read_text(encoding="utf-8"), height=740, scrolling=True)
             elif png_path.exists():
                 st.image(str(png_path), use_container_width=True)
             else:
@@ -1465,7 +1554,7 @@ def render_architecture_lab_page(analytics: dict[str, Any]) -> None:
 
     with tab_pipe:
         st.caption("Click any 3D phase octahedron or top pill to inspect its verified source modules, technologies, inputs, and outputs.")
-        components.html(render_pipeline_3d(height_px=540), height=548, scrolling=False)
+        render_html_frame(render_pipeline_3d(height_px=540), height=548, scrolling=False)
 
     with tab_mol:
         st.info(
@@ -1489,7 +1578,7 @@ def render_architecture_lab_page(analytics: dict[str, Any]) -> None:
         if up_mol is not None:
             up_data = up_mol.getvalue().decode("utf-8", errors="ignore")
             up_fmt = up_mol.name.rsplit(".", 1)[-1].lower()
-        components.html(
+        render_html_frame(
             render_molecular_viewer(
                 pdb_id=custom_pdb or default_pdb,
                 style=mol_style,
@@ -1510,6 +1599,12 @@ def render_ingest_page(analytics: dict[str, Any]) -> None:
         "Upload a PDF or text file, or paste an abstract to add its passages and entities to Neo4j.",
         analytics,
     )
+    if is_demo_mode(analytics):
+        st.warning(
+            "**Read-Only Public Demo Mode**: Document ingestion is disabled in public demo mode to protect the "
+            "knowledge graph from unauthorized writes. Run PubGraph 3D locally with Docker Neo4j to ingest custom PDFs."
+        )
+        return
     with st.container(border=True):
         uploaded = st.file_uploader("Upload a PDF or TXT paper/abstract", type=["pdf", "txt"])
         doc_title = st.text_input("Document Title", placeholder="e.g., Role of AMPK in Metformin-Mediated Tumor Suppression")
@@ -1793,7 +1888,7 @@ def render_path_finder_page(analytics: dict[str, Any]) -> None:
             {"source": p_nodes[i]["id"], "target": p_nodes[i + 1]["id"], "label": p_rels[i]}
             for i in range(len(p_rels))
         ]
-        components.html(render_subgraph_3d({"nodes": sub_nodes, "edges": sub_edges}, ENTITY_COLORS, height_px=540), height=548, scrolling=False)
+        render_html_frame(render_subgraph_3d({"nodes": sub_nodes, "edges": sub_edges}, ENTITY_COLORS, height_px=540), height=548, scrolling=False)
 
         # Supporting passages along the bridge
         chunks_in_path = [n for n in p_nodes if "Chunk" in n["labels"] and n["text"]]
@@ -1885,24 +1980,91 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
-    c1, c2, c3 = st.columns([1, 1, 1])
-    with c1:
-        if st.button("Refresh live graph cache  ↻", type="primary", use_container_width=True):
-            get_graph_analytics.clear()
-            get_embedding_landscape_3d.clear()
-            st.toast("Graph & 3D embedding caches cleared!")
-            st.rerun()
-    with c2:
-        st.selectbox("Workspace theme accent", options=list(THEME_ACCENTS.keys()), key="theme_accent")
-    with c3:
-        st.selectbox(
-            "Global 3D WebGL preset",
-            options=list(PERF_PRESETS.keys()),
-            index=list(PERF_PRESETS.keys()).index(st.session_state.get("perf_preset", "Balanced")),
-            key="perf_preset",
-        )
-    st.checkbox("Enable decorative UI & 3D animations", value=st.session_state.get("animations_enabled", True), key="animations_enabled")
-    st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}`")
+    vendor_ok = vendor_assets_status()
+    all_local = all(vendor_ok.values())
+    vendor_summary = " · ".join(f"{k} {'✓' if v else 'CDN'}" for k, v in vendor_ok.items())
+
+    st.markdown(
+        f"""
+        <div class="search-card" style="margin-bottom:1.25rem;">
+          <div class="search-card-meta">Offline-First Local JS Assets · {'100% Local Ready' if all_local else 'CDN Fallback Active'}</div>
+          <div class="search-card-body">{html_lib.escape(vendor_summary)} — Stored in <code>static/vendor/</code> with upstream licenses preserved.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    prefs = st.session_state.setdefault("perf_settings", load_ui_preferences())
+    with st.container(border=True):
+        st.markdown("#### Performance & Rendering Settings")
+        st.caption("Preferences persist automatically to `data/ui_preferences.json` and apply across all 3D WebGL views.")
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            preset_names = list(PERF_PRESETS.keys())
+            g_preset = st.selectbox("Graphics quality", preset_names, index=preset_names.index(prefs.get("perf_preset", "Balanced")))
+            max_nodes = st.slider("Maximum visible nodes", 30, 250, int(prefs.get("max_visible_nodes", 120)), step=10)
+            max_edges = st.slider("Maximum visible relationships", 50, 600, int(prefs.get("max_visible_edges", 260)), step=20)
+        with p2:
+            emb_names = list(EMBEDDING_PRESETS.keys())
+            cur_emb = prefs.get("embedding_preset", "Balanced (750)")
+            emb_pref = st.selectbox("Embedding sample size", emb_names, index=emb_names.index(cur_emb) if cur_emb in emb_names else 1)
+            label_dens = st.slider("Label density (max 3D labels)", 5, 90, int(prefs.get("label_density", 26)), step=5)
+            anim_spd = st.slider("Animation speed", 0.25, 2.0, float(prefs.get("animation_speed", 1.0)), step=0.25)
+        with p3:
+            gpu_opts = ["high-performance", "low-power"]
+            gpu_pref = st.selectbox("GPU acceleration mode", gpu_opts, index=gpu_opts.index(prefs.get("gpu_preference", "high-performance")))
+            particle_fx = st.checkbox("Particle & pulse effects", value=bool(prefs.get("particle_effects", True)))
+            bloom_fx = st.checkbox("Node bloom / glow halos", value=bool(prefs.get("bloom_effects", True)))
+            reduced_m = st.checkbox("Reduced-motion mode", value=bool(prefs.get("reduced_motion", False)))
+            theme_names = list(THEME_ACCENTS.keys())
+            cur_theme = prefs.get("theme_accent", theme_names[0])
+            theme_sel = st.selectbox("Workspace theme accent", theme_names, index=theme_names.index(cur_theme) if cur_theme in theme_names else 0)
+
+        b1, b2, b3 = st.columns([1.2, 1.0, 1.2])
+        with b1:
+            if st.button("Save performance settings", type="primary", use_container_width=True):
+                updated = {
+                    "perf_preset": g_preset,
+                    "max_visible_nodes": max_nodes,
+                    "max_visible_edges": max_edges,
+                    "embedding_preset": emb_pref,
+                    "particle_effects": particle_fx,
+                    "bloom_effects": bloom_fx,
+                    "animation_speed": anim_spd,
+                    "label_density": label_dens,
+                    "reduced_motion": reduced_m,
+                    "gpu_preference": gpu_pref,
+                    "theme_accent": theme_sel,
+                }
+                st.session_state["perf_settings"] = updated
+                st.session_state["perf_preset"] = g_preset
+                st.session_state["theme_accent"] = theme_sel
+                st.session_state["animations_enabled"] = not reduced_m
+                save_ui_preferences(updated)
+                st.toast("Performance preferences saved!")
+                st.rerun()
+        with b2:
+            if st.button("Reset defaults", use_container_width=True):
+                st.session_state["perf_settings"] = dict(DEFAULT_PERF_SETTINGS)
+                st.session_state["perf_preset"] = DEFAULT_PERF_SETTINGS["perf_preset"]
+                st.session_state["theme_accent"] = DEFAULT_PERF_SETTINGS["theme_accent"]
+                st.session_state["animations_enabled"] = True
+                save_ui_preferences(DEFAULT_PERF_SETTINGS)
+                st.toast("Restored default performance settings.")
+                st.rerun()
+        with b3:
+            if st.button("Refresh live graph cache  ↻", use_container_width=True):
+                get_graph_analytics.clear()
+                get_embedding_landscape_3d.clear()
+                st.toast("Graph & 3D embedding caches cleared!")
+                st.rerun()
+    st.toggle(
+        "Public Demo Mode (Read-Only Curated Data — No Neo4j / API Keys Required)",
+        value=bool(st.session_state.get("demo_mode", ENV_DEMO_MODE)),
+        key="demo_mode",
+        disabled=ENV_DEMO_MODE,
+    )
+    st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}` · Streamlit: `{st.__version__}` (using `st.iframe`)")
 
 
 def render_history_page(analytics: dict[str, Any]) -> None:
@@ -1954,7 +2116,7 @@ def render_history_page(analytics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
-    components.html(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
+    render_html_frame(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
 
     st.markdown(
         f"""
@@ -2013,6 +2175,12 @@ def render_history_page(analytics: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    if "perf_settings" not in st.session_state:
+        loaded = load_ui_preferences()
+        st.session_state["perf_settings"] = loaded
+        st.session_state["perf_preset"] = loaded.get("perf_preset", "Balanced")
+        st.session_state["theme_accent"] = loaded.get("theme_accent", "Scientific Cyan & Violet (Default)")
+        st.session_state["animations_enabled"] = not bool(loaded.get("reduced_motion", False))
     if "authenticated" not in st.session_state:
         st.session_state["authenticated"] = False
     if "auth_stage" not in st.session_state:

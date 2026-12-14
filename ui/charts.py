@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ui.runtime import get_vendor_script_tag
+
 
 def render_animated_donut_chart(
     labels: list[str],
@@ -84,7 +86,7 @@ def render_animated_donut_chart(
   </div>
   <div class="legend" id="legend"></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{get_vendor_script_tag("chartjs")}
 <script>
 (function() {{
   const D = {payload};
@@ -199,7 +201,7 @@ def render_animated_scores_chart(
 </head>
 <body>
 <div class="wrap"><canvas id="scores"></canvas></div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{get_vendor_script_tag("chartjs")}
 <script>
 (function() {{
   const D = {payload};
@@ -310,7 +312,7 @@ def render_animated_bar_chart(
 </head>
 <body>
 <div class="wrap"><canvas id="bars"></canvas></div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{get_vendor_script_tag("chartjs")}
 <script>
 (function() {{
   const D = {payload};
@@ -411,7 +413,7 @@ def render_animated_radar_chart(
 </head>
 <body>
 <div class="wrap"><canvas id="radar"></canvas></div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{get_vendor_script_tag("chartjs")}
 <script>
 (function() {{
   const D = {payload};

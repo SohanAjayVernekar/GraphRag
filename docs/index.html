@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PubGraph 3D — Standalone Interactive Biomedical Knowledge Graph</title>
+<style>
+  :root {
+    --bg: #050810; --navy: #0B1120; --cyan: #00D9FF; --violet: #8B5CF6;
+    --emerald: #10B981; --gold: #F59E0B; --rose: #F43F5E; --text: #F8FAFC; --muted: #94A3B8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #0f172a 0%, #050810 78%);
+    color: var(--text); font-family: "IBM Plex Mono", Consolas, -apple-system, sans-serif;
+  }
+  #canvasWrap { position: fixed; inset: 0; z-index: 1; }
+  canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+
+  .topbar {
+    position: fixed; top: 14px; left: 16px; right: 16px; z-index: 10;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 16px; border-radius: 14px;
+    background: rgba(11, 17, 32, 0.84); border: 1px solid rgba(0, 217, 255, 0.24);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .brand { font-size: 16px; font-weight: 700; letter-spacing: -0.03em; }
+  .brand span { color: var(--cyan); }
+  .badge {
+    font-size: 10px; padding: 4px 9px; border-radius: 999px; margin-left: 8px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: var(--gold);
+  }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .links a, .btn {
+    text-decoration: none; font-size: 11px; font-weight: 600; padding: 7px 12px; border-radius: 999px;
+    border: 1px solid rgba(0, 217, 255, 0.32); background: rgba(15, 23, 42, 0.85); color: var(--text); cursor: pointer;
+  }
+  .links a.primary { background: var(--cyan); color: #050810; border-color: var(--cyan); }
+  .links a:hover, .btn:hover { border-color: var(--cyan); }
+
+  .controls {
+    position: fixed; left: 16px; top: 78px; z-index: 10; width: 272px;
+    padding: 12px 14px; border-radius: 14px;
+    background: rgba(11, 17, 32, 0.86); border: 1px solid rgba(148, 163, 184, 0.2);
+    backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 9px;
+  }
+  .controls input {
+    width: 100%; padding: 8px 11px; border-radius: 9px; font-size: 12px;
+    border: 1px solid rgba(0, 217, 255, 0.28); background: #070c17; color: var(--text); outline: none;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    font-size: 10px; padding: 4px 8px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, 0.28); background: transparent; color: var(--muted);
+  }
+  .chip.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 217, 255, 0.12); }
+
+  .inspector {
+    position: fixed; right: 16px; bottom: 16px; z-index: 10; width: 310px; max-height: 270px; overflow-y: auto;
+    padding: 14px 16px; border-radius: 14px; display: none;
+    background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(0, 217, 255, 0.42);
+    backdrop-filter: blur(12px); font-size: 11.5px; line-height: 1.48;
+  }
+  .inspector .tag { font-size: 9.5px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.08em; }
+  .inspector h3 { font-size: 14px; margin: 4px 0 6px; }
+  .inspector p { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+  .inspector ul { margin-top: 8px; padding-left: 16px; color: #CBD5E1; font-size: 11px; }
+
+  .fps {
+    position: fixed; left: 16px; bottom: 16px; z-index: 10;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.82); border: 1px solid rgba(16, 185, 129, 0.35);
+    color: var(--emerald); font-size: 10.5px;
+  }
+  @media (max-width: 700px) {
+    .controls { width: calc(100% - 32px); top: 118px; }
+    .inspector { left: 16px; right: 16px; width: auto; }
+  }
+</style>
+</head>
+<body>
+  <div id="canvasWrap"></div>
+
+  <header class="topbar">
+    <div>
+      <span class="brand">Pub<span>Graph 3D</span></span>
+      <span class="badge">STATIC 3D PREVIEW · CURATED PUBMED DATA</span>
+    </div>
+    <div class="links">
+      <button class="btn" id="btnReset">Reset Camera</button>
+      <button class="btn" id="btnSnap">PNG Snapshot</button>
+      <a href="https://github.com/SohanAjayVernekar/GraphRag/blob/main/docs/DEMO.md" target="_blank" rel="noopener">Full App Guide</a>
+      <a class="primary" href="https://github.com/SohanAjayVernekar/GraphRag" target="_blank" rel="noopener">GitHub Repository ↗</a>
+    </div>
+  </header>
+
+  <aside class="controls">
+    <input id="searchBox" type="text" placeholder="Search entity or article (Enter)..." />
+    <div class="filters" id="filterBar"></div>
+  </aside>
+
+  <section class="inspector" id="inspector"></section>
+  <div class="fps" id="fpsHud">STATIC 3D · Loading...</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function() {
+  if (typeof THREE === "undefined") {
+    document.getElementById("fpsHud").textContent = "Three.js unavailable offline";
+    return;
+  }
+  const COLORS = {
+    "Article": "#8B5CF6", "Chunk": "#00D9FF", "Gene/Protein": "#A78BFA",
+    "Disease/Condition": "#F43F5E", "Drug/Compound": "#10B981",
+    "Anatomy/Cell": "#38BDF8", "Procedure/Assay": "#F59E0B"
+  };
+
+  const GRAPH = {
+    nodes: [
+      { id: "art:10922093", label: "PubMed 10922093 · Endoscopy", group: "Article", title: "Open access endoscopy and informed patient communication (PMID 10922093)" },
+      { id: "art:25735444", label: "PubMed 25735444 · Rectal Cancer", group: "Article", title: "Rectal cancer threatening the prostatic plane: partial prostatectomy adequacy (PMID 25735444)" },
+      { id: "art:15388567", label: "PubMed 15388567 · Sports Med", group: "Article", title: "Clinical applicability of sports medicine journals (PMID 15388567)" },
+      { id: "art:demo_ampk", label: "PubMed Study · AMPK & Metformin", group: "Article", title: "Metformin activation of AMPK signaling and mitochondrial metabolism" },
+      { id: "chk:c1", label: "Passage 10922093_0", group: "Chunk", title: "Open access endoscopy patients reported less procedural explanation than GI subspecialty clinic referrals." },
+      { id: "chk:c2", label: "Passage 25735444_0", group: "Chunk", title: "Preoperative chemoradiotherapy followed by partial prostatectomy achieved free anterior resection margins." },
+      { id: "chk:c3", label: "Passage 15388567_0", group: "Chunk", title: "Sports medicine trials often recruit healthy cohorts rather than injured athletes." },
+      { id: "chk:c5", label: "Passage ampk_0", group: "Chunk", title: "Metformin inhibits mitochondrial complex I, raising AMP/ATP ratio to activate AMPK and suppress mTOR tumor proliferation." },
+      { id: "chk:c6", label: "Passage ampk_1", group: "Chunk", title: "AMPK activation enhances insulin sensitivity and modulates p53-mediated apoptosis pathways in cancer cells." },
+      { id: "ent:endoscopy", label: "endoscopy", group: "Procedure/Assay", title: "Biomedical Procedure · Open access endoscopic evaluation" },
+      { id: "ent:rectal_cancer", label: "rectal cancer", group: "Disease/Condition", title: "Disease/Condition · Locally advanced rectal adenocarcinoma" },
+      { id: "ent:prostatectomy", label: "partial prostatectomy", group: "Procedure/Assay", title: "Procedure/Assay · Surgical prostatic plane resection" },
+      { id: "ent:chemorad", label: "chemoradiotherapy", group: "Procedure/Assay", title: "Procedure/Assay · Preoperative neoadjuvant chemoradiation" },
+      { id: "ent:metformin", label: "metformin", group: "Drug/Compound", title: "Drug/Compound · Biguanide metabolic inhibitor of mitochondrial complex I" },
+      { id: "ent:ampk", label: "ampk", group: "Gene/Protein", title: "Gene/Protein · AMP-activated protein kinase cellular energy sensor" },
+      { id: "ent:mitochondria", label: "mitochondria", group: "Anatomy/Cell", title: "Anatomy/Cell · Cellular organelle governing oxidative phosphorylation & cell death" },
+      { id: "ent:p53", label: "p53", group: "Gene/Protein", title: "Gene/Protein · TP53 tumor suppressor transcription factor" },
+      { id: "ent:apoptosis", label: "apoptosis", group: "Disease/Condition", title: "Biological Process / Condition · Programmed cell death pathway" },
+      { id: "ent:insulin", label: "insulin", group: "Drug/Compound", title: "Drug/Compound · Metabolic hormone regulating glucose homeostasis" },
+      { id: "ent:cancer_cells", label: "cancer cells", group: "Anatomy/Cell", title: "Anatomy/Cell · Malignant proliferating cell population" }
+    ],
+    edges: [
+      { source: "art:10922093", target: "chk:c1", label: "HAS_CHUNK" },
+      { source: "art:25735444", target: "chk:c2", label: "HAS_CHUNK" },
+      { source: "art:15388567", target: "chk:c3", label: "HAS_CHUNK" },
+      { source: "art:demo_ampk", target: "chk:c5", label: "HAS_CHUNK" },
+      { source: "art:demo_ampk", target: "chk:c6", label: "HAS_CHUNK" },
+      { source: "chk:c1", target: "ent:endoscopy", label: "MENTIONS" },
+      { source: "chk:c2", target: "ent:rectal_cancer", label: "MENTIONS" },
+      { source: "chk:c2", target: "ent:prostatectomy", label: "MENTIONS" },
+      { source: "chk:c2", target: "ent:chemorad", label: "MENTIONS" },
+      { source: "chk:c2", target: "ent:cancer_cells", label: "MENTIONS" },
+      { source: "chk:c5", target: "ent:metformin", label: "MENTIONS" },
+      { source: "chk:c5", target: "ent:ampk", label: "MENTIONS" },
+      { source: "chk:c5", target: "ent:mitochondria", label: "MENTIONS" },
+      { source: "chk:c5", target: "ent:cancer_cells", label: "MENTIONS" },
+      { source: "chk:c6", target: "ent:ampk", label: "MENTIONS" },
+      { source: "chk:c6", target: "ent:insulin", label: "MENTIONS" },
+      { source: "chk:c6", target: "ent:p53", label: "MENTIONS" },
+      { source: "chk:c6", target: "ent:apoptosis", label: "MENTIONS" },
+      { source: "chk:c6", target: "ent:cancer_cells", label: "MENTIONS" },
+      { source: "chk:c5", target: "chk:c6", label: "SEMANTIC_SIMILAR" },
+      { source: "chk:c2", target: "chk:c6", label: "SEMANTIC_SIMILAR" }
+    ]
+  };
+
+  const wrap = document.getElementById("canvasWrap");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  wrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+  camera.position.set(0, 0.6, 13.5);
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
+  const pl1 = new THREE.PointLight(0x00d9ff, 3.0, 45); pl1.position.set(10, 10, 12); scene.add(pl1);
+  const pl2 = new THREE.PointLight(0x8b5cf6, 2.5, 40); pl2.position.set(-10, -8, 10); scene.add(pl2);
+
+  const root = new THREE.Group(); scene.add(root);
+
+  const nodes = GRAPH.nodes.map((n, i) => {
+    const phi = Math.acos(1 - 2 * (i + 0.5) / GRAPH.nodes.length);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const r = n.group === "Article" ? 2.4 : (n.group === "Chunk" ? 3.8 : 5.2);
+    return { ...n, idx: i, color: COLORS[n.group] || "#94A3B8", pos: new THREE.Vector3(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta)), vel: new THREE.Vector3(), neighbors: [] };
+  });
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const edges = GRAPH.edges.map(e => ({ source: byId.get(e.source), target: byId.get(e.target), label: e.label })).filter(e => e.source && e.target);
+  edges.forEach(e => { e.source.neighbors.push({ node: e.target, rel: e.label }); e.target.neighbors.push({ node: e.source, rel: e.label }); });
+
+  for (let it = 0; it < 85; it++) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const d = new THREE.Vector3().subVectors(nodes[i].pos, nodes[j].pos);
+        const sq = Math.max(d.lengthSq(), 0.25);
+        d.normalize().multiplyScalar(0.75 / sq);
+        nodes[i].vel.add(d); nodes[j].vel.sub(d);
+      }
+    }
+    edges.forEach(e => {
+      const d = new THREE.Vector3().subVectors(e.target.pos, e.source.pos);
+      const len = d.length() || 0.01;
+      d.normalize().multiplyScalar((len - 2.5) * 0.05);
+      e.source.vel.add(d); e.target.vel.sub(d);
+    });
+    nodes.forEach(n => { n.vel.addScaledVector(n.pos, -0.014); n.vel.multiplyScalar(0.82); n.pos.add(n.vel); });
+  }
+
+  const sphereGeo = new THREE.SphereGeometry(1, 20, 20);
+  const sphereMat = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.22, emissive: 0x0f172a, emissiveIntensity: 0.45 });
+  const inst = new THREE.InstancedMesh(sphereGeo, sphereMat, nodes.length);
+  const dummy = new THREE.Object3D();
+  const baseColors = [], baseScales = [];
+
+  nodes.forEach((n, i) => {
+    const rad = n.group === "Article" ? 0.42 : (n.group === "Chunk" ? 0.28 : 0.26 + Math.min(0.18, n.neighbors.length * 0.04));
+    baseScales.push(rad);
+    const c = new THREE.Color(n.color); baseColors.push(c);
+    dummy.position.copy(n.pos); dummy.scale.setScalar(rad); dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix); inst.setColorAt(i, c);
+
+    // Label sprite
+    const cv = document.createElement("canvas"); const ctx = cv.getContext("2d");
+    ctx.font = '600 20px "IBM Plex Mono", sans-serif';
+    const txt = n.label.length > 22 ? n.label.slice(0, 20) + "…" : n.label;
+    cv.width = Math.ceil(ctx.measureText(txt).width) + 26; cv.height = 36;
+    ctx.font = '600 20px "IBM Plex Mono", sans-serif';
+    ctx.fillStyle = "rgba(5,8,16,0.86)"; ctx.strokeStyle = n.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(2, 2, cv.width - 4, cv.height - 4, 18); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#F8FAFC"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, cv.width / 2, cv.height / 2 + 1);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    sp.scale.set(cv.width * 0.01, cv.height * 0.01, 1);
+    sp.position.set(n.pos.x, n.pos.y + rad + 0.36, n.pos.z);
+    root.add(sp);
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  root.add(inst);
+
+  const eCoords = [];
+  edges.forEach(e => eCoords.push(e.source.pos.x, e.source.pos.y, e.source.pos.z, e.target.pos.x, e.target.pos.y, e.target.pos.z));
+  const eGeo = new THREE.BufferGeometry(); eGeo.setAttribute("position", new THREE.Float32BufferAttribute(eCoords, 3));
+  root.add(new THREE.LineSegments(eGeo, new THREE.LineBasicMaterial({ color: 0x00d9ff, transparent: true, opacity: 0.42 })));
+
+  // Filters & search
+  const inspector = document.getElementById("inspector");
+  const filterBar = document.getElementById("filterBar");
+  let activeGroup = "All";
+  let targetRotY = 0, targetRotX = 0.2, targetZ = 13.5, lookTarget = new THREE.Vector3();
+
+  function applyFilter(grp) {
+    activeGroup = grp;
+    [...filterBar.children].forEach(c => c.classList.toggle("active", c.dataset.grp === grp));
+    const dim = new THREE.Color(0x1e293b);
+    nodes.forEach((n, i) => {
+      const keep = grp === "All" || n.group === grp;
+      inst.setColorAt(i, keep ? baseColors[i] : dim);
+    });
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  }
+
+  ["All", ...Object.keys(COLORS)].forEach(grp => {
+    const b = document.createElement("button");
+    b.className = "chip" + (grp === "All" ? " active" : "");
+    b.dataset.grp = grp; b.textContent = grp;
+    b.addEventListener("click", () => applyFilter(grp));
+    filterBar.appendChild(b);
+  });
+
+  function focusNode(idx) {
+    const n = nodes[idx];
+    lookTarget.copy(n.pos); targetZ = 7.2;
+    const nSet = new Set(n.neighbors.map(x => x.node.idx));
+    const dim = new THREE.Color(0x1e293b);
+    nodes.forEach((_, i) => inst.setColorAt(i, (i === idx || nSet.has(i)) ? baseColors[i] : dim));
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    const linksHtml = n.neighbors.map(x => `<li><b>${x.rel}</b> → ${x.node.label}</li>`).join("");
+    inspector.innerHTML = `<div class="tag">${n.group} · ${n.neighbors.length} connections</div><h3>${n.label}</h3><p>${n.title}</p><ul>${linksHtml}</ul>`;
+    inspector.style.display = "block";
+  }
+
+  document.getElementById("searchBox").addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      const q = e.target.value.trim().toLowerCase();
+      const found = nodes.find(n => n.label.toLowerCase().includes(q) || n.title.toLowerCase().includes(q));
+      if (found) focusNode(found.idx);
+    }
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    lookTarget.set(0, 0, 0); targetRotY = 0; targetRotX = 0.2; targetZ = 13.5;
+    inspector.style.display = "none"; applyFilter("All");
+  });
+  document.getElementById("btnSnap").addEventListener("click", () => {
+    renderer.render(scene, camera);
+    const a = document.createElement("a"); a.download = "pubgraph3d_static_preview.png";
+    a.href = renderer.domElement.toDataURL("image/png"); a.click();
+  });
+
+  let dragging = false, lx = 0, ly = 0, dx0 = 0, dy0 = 0;
+  const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener("pointerdown", e => { dragging = true; lx = dx0 = e.clientX; ly = dy0 = e.clientY; });
+  window.addEventListener("pointerup", e => {
+    if (dragging && Math.hypot(e.clientX - dx0, e.clientY - dy0) < 5) {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObject(inst, false);
+      if (hits.length > 0 && hits[0].instanceId !== undefined) focusNode(hits[0].instanceId);
+    }
+    dragging = false;
+  });
+  window.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    targetRotY += (e.clientX - lx) * 0.006;
+    targetRotX = Math.max(-1.3, Math.min(1.3, targetRotX + (e.clientY - ly) * 0.006));
+    lx = e.clientX; ly = e.clientY;
+  });
+  renderer.domElement.addEventListener("wheel", e => { e.preventDefault(); targetZ = Math.max(4.5, Math.min(26, targetZ + e.deltaY * 0.008)); }, { passive: false });
+  window.addEventListener("resize", () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  const fpsHud = document.getElementById("fpsHud");
+  let frames = 0, lastT = performance.now();
+  function animate() {
+    requestAnimationFrame(animate);
+    frames++;
+    const now = performance.now();
+    if (now - lastT >= 750) {
+      fpsHud.textContent = `STATIC 3D · ${nodes.length}N / ${edges.length}E · ${Math.round(frames * 1000 / (now - lastT))} FPS`;
+      frames = 0; lastT = now;
+    }
+    if (!dragging) targetRotY += 0.0022;
+    root.rotation.y += (targetRotY - root.rotation.y) * 0.1;
+    root.rotation.x += (targetRotX - root.rotation.x) * 0.1;
+    root.position.x += (-lookTarget.x - root.position.x) * 0.1;
+    root.position.y += (-lookTarget.y - root.position.y) * 0.1;
+    camera.position.z += (targetZ - camera.position.z) * 0.1;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>

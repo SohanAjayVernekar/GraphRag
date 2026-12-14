@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Optional
 
+from ui.runtime import get_vendor_script_tag
+
 VERIFIED_PDB_EXAMPLES = {
     "4CFF — Human AMPK (Metformin pathway target)": ("4CFF", "AMP-activated protein kinase (X-ray crystallography, RCSB PDB)"),
     "4INS — Human Insulin Hexamer": ("4INS", "Human insulin hormone structure (RCSB PDB)"),
@@ -70,7 +72,7 @@ def render_molecular_viewer(
   <div id="viewer"></div>
   <div id="atomInfo">Click any atom to inspect residue &amp; coordinates · Drag to rotate · Scroll to zoom</div>
 </div>
-<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+{get_vendor_script_tag("3dmol")}
 <script>
 (function() {{
   const CFG = {cfg};
