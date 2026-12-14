@@ -72,8 +72,15 @@ Three chunking pipelines are implemented for controlled ablation:
 
 ---
 
-## 6. Frontend Architecture (`app.py`, `ui/`)
+## 6. Frontend & 3D Rendering Architecture (`app.py`, `ui/`)
 
-- **Fast Browsing vs Heavy ML Isolation**: Browsing pages (`Overview`, `Knowledge graph`, `Concept path finder`, `Entity & paper search`, `Cypher graph lab`, `System status`) use a lightweight cached `get_neo4j_driver()` (`@st.cache_resource`) with 10-minute cached analytics (`@st.cache_data(ttl=600)`), avoiding PyTorch/SentenceTransformer startup latency until the user runs **Ask Graph** or **Add a paper**.
-- **3D WebGL (`ui/scene3d.py`)**: Embeds interactive Three.js `0.160.0` scenes with deterministic Fibonacci + spring-repulsion 3D layouts, centroid auto-centering, high-DPI floating node label sprites, glow halos, color-coded edges, animated edge pulses, touch pinch-to-zoom, tap-to-inspect, and a Canvas 2D fallback.
+- **Fast Browsing vs Heavy ML Isolation**: Browsing pages (`Overview`, `Knowledge graph`, `Concept path finder`, `Entity & paper search`, `Cypher graph lab`, `Architecture & 3D lab`, `System status`) use a lightweight cached `get_neo4j_driver()` (`@st.cache_resource`) with 10-minute cached analytics (`@st.cache_data(ttl=600)`), avoiding PyTorch/SentenceTransformer startup latency until the user runs **Ask Graph** or **Add a paper**.
+- **InstancedMesh 3D WebGL Engine (`ui/scene3d.py`)**:
+  - **Single-Draw-Call Instancing**: Renders all graph nodes via `THREE.InstancedMesh` and all travelling edge pulses via a second `THREE.InstancedMesh`, with edges batched into `BufferGeometry` `LineSegments` grouped by Neo4j relationship type (`HAS_CHUNK`, `MENTIONS`, `SEMANTIC_SIMILAR`).
+  - **7 Scientific Layout Modes**: `Force-Directed Network`, `Galaxy Clusters`, `Spherical Knowledge Graph`, `Hierarchical Research Network`, `Community Clusters`, `Entity Relationship View`, and `Query-Specific Subgraph`, each with centroid auto-centering and camera distance fitting.
+  - **4 WebGL Performance Presets**: `Battery Saver`, `Balanced`, `High Quality`, and `Ultra` controlling DPR cap (`1.0–2.0`), glow halos, edge pulse count, distance-based label LOD, live FPS monitor HUD, and proper GPU resource disposal on `pagehide`.
+  - **Interactive Research Controls**: In-canvas node search with cinematic camera fly-to, click/tap neighbor isolation + inspector panel, fullscreen toggle, and lossless PNG snapshot export.
+- **6-Stage Retrieval Result Replay (`render_retrieval_replay_3d`)**: Replays post-execution retrieval stages (Query Processing $\rightarrow$ Semantic Seed Retrieval $\rightarrow$ Entity Identification $\rightarrow$ Multi-Hop Traversal $\rightarrow$ Evidence Collection $\rightarrow$ Grounded Synthesis) with Play/Pause/Step controls.
+- **3D Semantic Embedding Landscape (`app.py`)**: Projects real 384-dimensional `Chunk.embedding` vectors from Neo4j into 3D via PCA + KMeans topic clustering with keyword filtering, query-seed highlighting, and camera presets.
+- **Optional Molecular Viewer (`ui/molecular.py`)**: Integrates 3Dmol.js to inspect verified RCSB PDB experimental structures or user-uploaded `.pdb`/`.cif`/`.sdf` files (Protein Ribbon, Ball-and-Stick, Space-Filling, Van der Waals Surface) without conflating text NER co-mentions with physical molecular docking.
 - **Animated Charts (`ui/charts.py`)**: Uses Chart.js `4.4.3` for count-up donut charts, staggered spline waves, rounded grouped bars, and radial bloom radar charts.

@@ -1,13 +1,44 @@
-"""Interactive 3D WebGL (Three.js + Canvas3D fallback) components for GraphRAG."""
+"""Next-generation Three.js WebGL scientific visualization engine for PubGraph 3D.
+
+Provides:
+- ``render_hero_3d_model``: Illustrative 3D deep-space knowledge universe for the landing page.
+- ``render_subgraph_3d``: InstancedMesh-optimized 3D Knowledge Universe with 7 layout modes,
+  4 performance presets, search + camera fly-to, neighbor focus, FPS HUD, fullscreen, and PNG export.
+- ``render_retrieval_replay_3d``: 6-stage GraphRAG retrieval result replay visualizer.
+- ``render_pipeline_3d``: Interactive 3D 5-phase pipeline architecture explorer.
+"""
 
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Optional
+
+PERF_PRESETS: dict[str, dict[str, Any]] = {
+    "Battery Saver": {"max_dpr": 1.0, "max_labels": 12, "halos": False, "pulses": 8, "stars": 45, "label_dist": 13.0},
+    "Balanced": {"max_dpr": 1.5, "max_labels": 26, "halos": True, "pulses": 22, "stars": 110, "label_dist": 18.0},
+    "High Quality": {"max_dpr": 2.0, "max_labels": 45, "halos": True, "pulses": 36, "stars": 180, "label_dist": 24.0},
+    "Ultra": {"max_dpr": 2.0, "max_labels": 90, "halos": True, "pulses": 56, "stars": 260, "label_dist": 34.0},
+}
+
+LAYOUT_MODES = [
+    "Force-Directed Network",
+    "Galaxy Clusters",
+    "Spherical Knowledge Graph",
+    "Hierarchical Research Network",
+    "Community Clusters",
+    "Entity Relationship View",
+    "Query-Specific Subgraph",
+]
 
 
-def render_hero_3d_model(height_px: int = 470) -> str:
-    """Return a self-contained HTML/JS 3D interactive biomedical knowledge-graph model."""
+def render_hero_3d_model(
+    height_px: int = 580,
+    perf_preset: str = "Balanced",
+    animations_enabled: bool = True,
+) -> str:
+    """Render an illustrative deep-space 3D knowledge universe for the landing page."""
+    cfg = PERF_PRESETS.get(perf_preset, PERF_PRESETS["Balanced"])
+    cfg_json = json.dumps({**cfg, "animate": bool(animations_enabled)})
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,435 +47,238 @@ def render_hero_3d_model(height_px: int = 470) -> str:
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
-    width: 100%;
-    height: {height_px}px;
-    overflow: hidden;
+    width: 100%; height: {height_px}px; overflow: hidden;
     background: transparent;
-    font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
-    color: #f5f3fa;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    overscroll-behavior: none;
+    font-family: "IBM Plex Mono", Consolas, monospace;
+    color: #F8FAFC;
+    user-select: none; -webkit-user-select: none; overscroll-behavior: none;
   }}
   #stage {{
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 22px;
-    overflow: hidden;
+    position: relative; width: 100%; height: 100%;
+    border-radius: 22px; overflow: hidden;
+    border: 1px solid rgba(0, 217, 255, 0.2);
     background:
-      radial-gradient(circle at 50% 48%, rgba(198, 178, 255, 0.16), rgba(217, 247, 151, 0.05) 38%, rgba(16, 15, 21, 0.0) 72%);
-  }}
-  #stage::before {{
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(190, 173, 220, 0.28) 1px, transparent 1px);
-    background-size: 20px 20px;
-    mask-image: radial-gradient(ellipse at center, black 18%, transparent 74%);
-    pointer-events: none;
-    z-index: 1;
+      radial-gradient(circle at 52% 46%, rgba(139, 92, 246, 0.22), rgba(0, 217, 255, 0.08) 38%, rgba(5, 8, 16, 0.96) 76%);
   }}
   canvas {{
-    position: relative;
-    display: block;
-    width: 100% !important;
-    height: 100% !important;
-    cursor: grab;
-    touch-action: none;
-    z-index: 2;
+    position: relative; display: block; width: 100% !important; height: 100% !important;
+    cursor: grab; touch-action: none; z-index: 2;
   }}
   canvas:active {{ cursor: grabbing; }}
-
-  /* Floating HUD chips around the 3D model */
-  .hud-chip {{
-    position: absolute;
-    z-index: 5;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 14px;
-    border-radius: 999px;
-    background: rgba(18, 16, 26, 0.64);
-    border: 1px solid rgba(203, 186, 255, 0.22);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    color: #e9e4f5;
-    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.65);
+  .hud {{
+    position: absolute; z-index: 6;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 13px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.72);
+    border: 1px solid rgba(0, 217, 255, 0.26);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-size: 10.5px; letter-spacing: 0.06em; color: #E2E8F0;
     pointer-events: none;
   }}
-  .hud-chip .dot {{
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    box-shadow: 0 0 10px currentColor;
-    animation: pulse-dot 2.2s ease-in-out infinite;
-  }}
-  .chip-live {{ top: 20px; right: 20px; }}
-  .chip-hint {{ bottom: 18px; left: 50%; transform: translateX(-50%); color: #b9b3c8; }}
-
-  @keyframes pulse-dot {{
-    0%, 100% {{ opacity: 1; transform: scale(1); }}
-    50% {{ opacity: 0.45; transform: scale(1.35); }}
-  }}
+  .hud .dot {{ width: 7px; height: 7px; border-radius: 50%; background: #00D9FF; box-shadow: 0 0 10px #00D9FF; }}
+  .hud-top {{ top: 16px; right: 16px; }}
+  .hud-bot {{ bottom: 16px; left: 50%; transform: translateX(-50%); color: #94A3B8; }}
 </style>
 </head>
 <body>
 <div id="stage">
-  <div class="hud-chip chip-live"><span class="dot" style="color:#D9F797;background:#D9F797"></span>LIVE 3D GRAPH</div>
-  <div class="hud-chip chip-hint">Drag to orbit · Scroll to zoom</div>
+  <div class="hud hud-top"><span class="dot"></span>ILLUSTRATIVE 3D KNOWLEDGE UNIVERSE</div>
+  <div class="hud hud-bot">Drag to orbit · Scroll / Pinch to zoom · Mouse parallax</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (function() {{
+  const CFG = {cfg_json};
   const container = document.getElementById("stage");
-  const W = container.clientWidth || 540;
+  const W = container.clientWidth || 640;
   const H = container.clientHeight || {height_px};
 
-  function runCanvasFallback() {{
-    const canvas = document.createElement("canvas");
-    canvas.width = W * devicePixelRatio;
-    canvas.height = H * devicePixelRatio;
-    container.appendChild(canvas);
-    const ctx = canvas.getContext("2d");
-    ctx.scale(devicePixelRatio, devicePixelRatio);
-
-    const palette = ["#C6B2FF", "#D9F797", "#89D8C7", "#FFA8AC", "#EFCA85"];
-    const nodes = [];
-    for (let i = 0; i < 64; i++) {{
-      const phi = Math.acos(1 - 2 * (i + 0.5) / 64);
-      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-      const r = 115 + (i % 4) * 18;
-      nodes.push({{
-        x: r * Math.sin(phi) * Math.cos(theta),
-        y: r * Math.cos(phi),
-        z: r * Math.sin(phi) * Math.sin(theta),
-        color: palette[i % palette.length],
-        size: 3 + (i % 4) * 1.4
-      }});
-    }}
-    let rotY = 0, rotX = 0.25, dragging = false, lx = 0, ly = 0;
-    canvas.addEventListener("pointerdown", e => {{ dragging = true; lx = e.clientX; ly = e.clientY; }});
-    window.addEventListener("pointerup", () => dragging = false);
-    window.addEventListener("pointermove", e => {{
-      if (!dragging) return;
-      rotY += (e.clientX - lx) * 0.008;
-      rotX += (e.clientY - ly) * 0.008;
-      lx = e.clientX; ly = e.clientY;
-    }});
-    function tick(t) {{
-      ctx.clearRect(0, 0, W, H);
-      if (!dragging) rotY += 0.0045;
-      const cy = Math.cos(rotY), sy = Math.sin(rotY);
-      const cx = Math.cos(rotX), sx = Math.sin(rotX);
-      const proj = nodes.map(n => {{
-        const x1 = n.x * cy - n.z * sy;
-        const z1 = n.x * sy + n.z * cy;
-        const y2 = n.y * cx - z1 * sx;
-        const z2 = n.y * sx + z1 * cx;
-        const scale = 380 / (380 + z2);
-        return {{ sx: W/2 + x1 * scale, sy: H/2 + y2 * scale, z: z2, scale, color: n.color, size: n.size }};
-      }});
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i < proj.length; i++) {{
-        for (let j = i + 1; j < proj.length; j++) {{
-          const dx = proj[i].sx - proj[j].sx, dy = proj[i].sy - proj[j].sy;
-          if (dx*dx + dy*dy < 3400) {{
-            ctx.strokeStyle = "rgba(198,178,255,0.16)";
-            ctx.beginPath(); ctx.moveTo(proj[i].sx, proj[i].sy); ctx.lineTo(proj[j].sx, proj[j].sy); ctx.stroke();
-          }}
-        }}
-      }}
-      proj.sort((a,b) => b.z - a.z).forEach(p => {{
-        ctx.beginPath();
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
-        ctx.arc(p.sx, p.sy, p.size * p.scale, 0, Math.PI * 2);
-        ctx.fill();
-      }});
-      ctx.shadowBlur = 0;
-      requestAnimationFrame(tick);
-    }}
-    requestAnimationFrame(tick);
-  }}
-
   if (typeof THREE === "undefined") {{
-    runCanvasFallback();
+    container.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL 3D preview requires Three.js CDN access.</div>';
     return;
   }}
 
   let renderer;
   try {{
-    renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }});
+    renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true, powerPreference: "high-performance" }});
   }} catch (e) {{
-    runCanvasFallback();
+    container.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL unavailable on this device.</div>';
     return;
   }}
-
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CFG.max_dpr));
   renderer.setSize(W, H);
-  renderer.setClearColor(0x000000, 0);
+  renderer.setClearColor(0x050810, 0);
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(44, W / H, 0.1, 100);
-  camera.position.set(0, 0.25, 7.2);
+  scene.fog = new THREE.FogExp2(0x050810, 0.048);
+  const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
+  camera.position.set(0, 0.3, 7.6);
 
-  // Lights
-  scene.add(new THREE.AmbientLight(0xd8ccf5, 0.75));
-  const keyLight = new THREE.PointLight(0xcbbaff, 3.2, 24);
-  keyLight.position.set(5, 6, 7);
-  scene.add(keyLight);
-  const rimLight = new THREE.PointLight(0xd9f797, 2.6, 22);
-  rimLight.position.set(-6, -4, 5);
-  scene.add(rimLight);
-  const mintLight = new THREE.PointLight(0x89d8c7, 1.8, 20);
-  mintLight.position.set(0, 5, -6);
-  scene.add(mintLight);
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.75));
+  const lCyan = new THREE.PointLight(0x00d9ff, 3.2, 26); lCyan.position.set(6, 5, 7); scene.add(lCyan);
+  const lViolet = new THREE.PointLight(0x8b5cf6, 2.8, 24); lViolet.position.set(-6, -4, 6); scene.add(lViolet);
+  const lEmerald = new THREE.PointLight(0x10b981, 1.8, 20); lEmerald.position.set(0, 5, -6); scene.add(lEmerald);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Inner glowing wireframe icosahedron core
-  const coreGeo = new THREE.IcosahedronGeometry(1.18, 1);
-  const coreMat = new THREE.MeshPhysicalMaterial({{
-    color: 0x3b2d58,
-    emissive: 0x6b4cb8,
-    emissiveIntensity: 0.45,
-    roughness: 0.22,
-    metalness: 0.35,
-    transparent: true,
-    opacity: 0.62,
-    flatShading: true
-  }});
-  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+  // Core translucent wireframe geodesic nucleus
+  const coreMesh = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.12, 1),
+    new THREE.MeshPhysicalMaterial({{
+      color: 0x0b1120, emissive: 0x4c1d95, emissiveIntensity: 0.5,
+      roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.62, flatShading: true
+    }})
+  );
   root.add(coreMesh);
-
   const coreWire = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.24, 1)),
-    new THREE.LineBasicMaterial({{ color: 0xcbbaff, transparent: true, opacity: 0.42 }})
+    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.18, 1)),
+    new THREE.LineBasicMaterial({{ color: 0x00d9ff, transparent: true, opacity: 0.35 }})
   );
   root.add(coreWire);
 
   // Orbital rings
-  const ringColors = [0xcbbaff, 0xd9f797, 0x89d8c7];
   const rings = [];
-  ringColors.forEach((col, idx) => {{
-    const torus = new THREE.Mesh(
-      new THREE.TorusGeometry(2.55 + idx * 0.42, 0.011, 12, 120),
-      new THREE.MeshBasicMaterial({{ color: col, transparent: true, opacity: 0.32 - idx * 0.06 }})
+  [0x00d9ff, 0x8b5cf6, 0x10b981].forEach((col, i) => {{
+    const t = new THREE.Mesh(
+      new THREE.TorusGeometry(2.4 + i * 0.48, 0.01, 10, 110),
+      new THREE.MeshBasicMaterial({{ color: col, transparent: true, opacity: 0.28 - i * 0.05 }})
     );
-    torus.rotation.x = Math.PI * (0.28 + idx * 0.24);
-    torus.rotation.y = Math.PI * (idx * 0.33);
-    root.add(torus);
-    rings.push(torus);
+    t.rotation.x = Math.PI * (0.26 + i * 0.22);
+    t.rotation.y = Math.PI * (i * 0.35);
+    root.add(t);
+    rings.push(t);
   }});
 
-  // Knowledge Graph 3D Nodes arranged on concentric shells
-  const nodePalette = [0xc6b2ff, 0xd9f797, 0x89d8c7, 0xffa8ac, 0xefca85];
-  const nodeData = [];
-  const nodeMeshes = [];
-  const sphereGeo = new THREE.SphereGeometry(1, 18, 18);
-  const octaGeo = new THREE.OctahedronGeometry(1, 0);
-
-  const totalNodes = 56;
+  // InstancedMesh for 72 scientific nodes (single GPU draw call)
+  const palette = [new THREE.Color(0x00d9ff), new THREE.Color(0x8b5cf6), new THREE.Color(0x10b981), new THREE.Color(0xf59e0b)];
+  const totalNodes = 72;
+  const nodeGeo = new THREE.SphereGeometry(1, 16, 16);
+  const nodeMat = new THREE.MeshStandardMaterial({{ roughness: 0.22, metalness: 0.25, emissive: 0x1e293b, emissiveIntensity: 0.45 }});
+  const instNodes = new THREE.InstancedMesh(nodeGeo, nodeMat, totalNodes);
+  const dummy = new THREE.Object3D();
+  const positions = [];
   for (let i = 0; i < totalNodes; i++) {{
     const phi = Math.acos(1 - 2 * (i + 0.5) / totalNodes);
     const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    const shell = i < 16 ? 1.85 : (i < 38 ? 2.55 : 3.25);
-    const jitter = (Math.sin(i * 12.9898) * 0.22);
-    const r = shell + jitter;
-    const pos = new THREE.Vector3(
-      r * Math.sin(phi) * Math.cos(theta),
-      r * Math.cos(phi),
-      r * Math.sin(phi) * Math.sin(theta)
-    );
-    const col = nodePalette[i % nodePalette.length];
-    const size = i < 16 ? 0.115 : (i < 38 ? 0.088 : 0.068);
-    const mat = new THREE.MeshStandardMaterial({{
-      color: col,
-      emissive: col,
-      emissiveIntensity: 0.65,
-      roughness: 0.25,
-      metalness: 0.2
-    }});
-    const mesh = new THREE.Mesh(i % 3 === 0 ? octaGeo : sphereGeo, mat);
-    mesh.position.copy(pos);
-    mesh.scale.setScalar(size);
-    root.add(mesh);
-    nodeMeshes.push(mesh);
-    nodeData.push({{ basePos: pos.clone(), phase: i * 0.47, speed: 0.8 + (i % 5) * 0.22, size, col }});
+    const r = (i < 18 ? 1.8 : (i < 46 ? 2.55 : 3.35)) + Math.sin(i * 17.3) * 0.2;
+    const v = new THREE.Vector3(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+    positions.push({{ v, size: i < 18 ? 0.11 : (i < 46 ? 0.085 : 0.065), phase: i * 0.41 }});
+    dummy.position.copy(v);
+    dummy.scale.setScalar(positions[i].size);
+    dummy.updateMatrix();
+    instNodes.setMatrixAt(i, dummy.matrix);
+    instNodes.setColorAt(i, palette[i % palette.length]);
   }}
+  instNodes.instanceMatrix.needsUpdate = true;
+  if (instNodes.instanceColor) instNodes.instanceColor.needsUpdate = true;
+  root.add(instNodes);
 
-  // Connect nearby nodes with synaptic graph edges
-  const edgePositions = [];
-  const edgePairs = [];
+  // Batched neural / synaptic edges
+  const eCoords = [];
+  const ePairs = [];
   for (let i = 0; i < totalNodes; i++) {{
     for (let j = i + 1; j < totalNodes; j++) {{
-      const d = nodeData[i].basePos.distanceTo(nodeData[j].basePos);
-      if (d < 1.58) {{
-        edgePositions.push(
-          nodeData[i].basePos.x, nodeData[i].basePos.y, nodeData[i].basePos.z,
-          nodeData[j].basePos.x, nodeData[j].basePos.y, nodeData[j].basePos.z
-        );
-        edgePairs.push([i, j]);
+      if (positions[i].v.distanceTo(positions[j].v) < 1.48) {{
+        eCoords.push(positions[i].v.x, positions[i].v.y, positions[i].v.z, positions[j].v.x, positions[j].v.y, positions[j].v.z);
+        ePairs.push([i, j]);
       }}
     }}
   }}
   const edgeGeo = new THREE.BufferGeometry();
-  edgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(edgePositions, 3));
-  const edgeLines = new THREE.LineSegments(
-    edgeGeo,
-    new THREE.LineBasicMaterial({{ color: 0x9f8ec4, transparent: true, opacity: 0.28 }})
-  );
-  root.add(edgeLines);
+  edgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(eCoords, 3));
+  root.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({{ color: 0x60a5fa, transparent: true, opacity: 0.26 }})));
 
-  // Travelling signal pulses along edges
-  const pulseCount = Math.min(24, edgePairs.length);
+  // Travelling signal pulses (InstancedMesh)
+  const pulseCount = Math.min(CFG.pulses, ePairs.length);
+  const pulseInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.036, 8, 8), new THREE.MeshBasicMaterial({{ color: 0x00d9ff }}), Math.max(pulseCount, 1));
   const pulses = [];
-  const pulseGeo = new THREE.SphereGeometry(0.036, 10, 10);
   for (let k = 0; k < pulseCount; k++) {{
-    const pMat = new THREE.MeshBasicMaterial({{ color: k % 2 === 0 ? 0xd9f797 : 0xc6b2ff }});
-    const pMesh = new THREE.Mesh(pulseGeo, pMat);
-    root.add(pMesh);
-    pulses.push({{
-      mesh: pMesh,
-      pair: edgePairs[Math.floor((k / pulseCount) * edgePairs.length)],
-      t: Math.random(),
-      speed: 0.28 + Math.random() * 0.42
-    }});
+    pulses.push({{ pair: ePairs[Math.floor((k / pulseCount) * ePairs.length)], t: Math.random(), speed: 0.26 + Math.random() * 0.4 }});
   }}
+  root.add(pulseInst);
 
-  // Ambient floating stardust particles
-  const starCount = 140;
-  const starPos = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i++) {{
-    starPos[i * 3] = (Math.random() - 0.5) * 11;
-    starPos[i * 3 + 1] = (Math.random() - 0.5) * 8;
-    starPos[i * 3 + 2] = (Math.random() - 0.5) * 9;
+  // Deep-space background star particles
+  const starPos = new Float32Array(CFG.stars * 3);
+  for (let i = 0; i < CFG.stars; i++) {{
+    starPos[i * 3] = (Math.random() - 0.5) * 14;
+    starPos[i * 3 + 1] = (Math.random() - 0.5) * 10;
+    starPos[i * 3 + 2] = (Math.random() - 0.5) * 10;
   }}
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({{ color: 0xcbbaff, size: 0.04, transparent: true, opacity: 0.55 }})
-  );
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({{ color: 0x93c5fd, size: 0.038, transparent: true, opacity: 0.55 }}));
   scene.add(stars);
 
-  // Interactive orbit + scroll zoom + hover parallax
-  let isDragging = false;
-  let prevX = 0, prevY = 0;
-  let targetRotY = 0, targetRotX = 0.22;
-  let velY = 0.0038, velX = 0;
-  let targetZ = 7.2;
+  let dragging = false, lx = 0, ly = 0, targetRotY = 0, targetRotX = 0.2, targetZ = 7.6;
+  let parallaxX = 0, parallaxY = 0, pinchDist = 0;
 
-  renderer.domElement.addEventListener("pointerdown", e => {{
-    isDragging = true;
-    prevX = e.clientX;
-    prevY = e.clientY;
-  }});
-  window.addEventListener("pointerup", () => {{ isDragging = false; }});
+  renderer.domElement.addEventListener("pointerdown", e => {{ dragging = true; lx = e.clientX; ly = e.clientY; }});
+  window.addEventListener("pointerup", () => dragging = false);
   window.addEventListener("pointermove", e => {{
-    if (isDragging) {{
-      const dx = e.clientX - prevX;
-      const dy = e.clientY - prevY;
-      velY = dx * 0.0045;
-      velX = dy * 0.0045;
-      targetRotY += velY;
-      targetRotX = Math.max(-1.2, Math.min(1.2, targetRotX + velX));
-      prevX = e.clientX;
-      prevY = e.clientY;
+    const rect = renderer.domElement.getBoundingClientRect();
+    parallaxX = ((e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 0.35;
+    parallaxY = ((e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 0.25;
+    if (dragging) {{
+      targetRotY += (e.clientX - lx) * 0.0065;
+      targetRotX = Math.max(-1.2, Math.min(1.2, targetRotX + (e.clientY - ly) * 0.0065));
+      lx = e.clientX; ly = e.clientY;
     }}
   }});
   renderer.domElement.addEventListener("wheel", e => {{
     e.preventDefault();
-    targetZ = Math.max(5.0, Math.min(12.5, targetZ + e.deltaY * 0.004));
+    targetZ = Math.max(4.8, Math.min(12.5, targetZ + e.deltaY * 0.004));
   }}, {{ passive: false }});
-
-  // Two-finger pinch-to-zoom for iOS Safari / Android touch screens
-  let pinchStartDist = 0;
   renderer.domElement.addEventListener("touchstart", e => {{
-    if (e.touches.length === 2) {{
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDist = Math.hypot(dx, dy);
-    }}
+    if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   }}, {{ passive: true }});
   renderer.domElement.addEventListener("touchmove", e => {{
-    if (e.touches.length === 2 && pinchStartDist > 0) {{
+    if (e.touches.length === 2 && pinchDist > 0) {{
       e.preventDefault();
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      targetZ = Math.max(5.0, Math.min(12.5, targetZ - (dist - pinchStartDist) * 0.015));
-      pinchStartDist = dist;
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      targetZ = Math.max(4.8, Math.min(12.5, targetZ - (d - pinchDist) * 0.015));
+      pinchDist = d;
     }}
   }}, {{ passive: false }});
 
-  window.addEventListener("resize", () => {{
-    const w = container.clientWidth || W;
-    const h = container.clientHeight || H;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-  }});
-
   const clock = new THREE.Clock();
+  const tmpV = new THREE.Vector3();
+  let rafId = 0;
   function animate() {{
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
-
-    if (!isDragging) {{
-      velY = velY * 0.94 + 0.0036 * 0.06;
-      velX *= 0.92;
-      targetRotY += velY;
-      targetRotX = targetRotX * 0.992 + (0.22 + Math.sin(t * 0.45) * 0.08) * 0.008;
-    }}
-
-    root.rotation.y += (targetRotY - root.rotation.y) * 0.14;
-    root.rotation.x += (targetRotX - root.rotation.x) * 0.14;
-    root.position.y = Math.sin(t * 1.15) * 0.18;
+    if (!dragging && CFG.animate) targetRotY += 0.003;
+    root.rotation.y += (targetRotY + parallaxX - root.rotation.y) * 0.1;
+    root.rotation.x += (targetRotX + parallaxY - root.rotation.x) * 0.1;
     camera.position.z += (targetZ - camera.position.z) * 0.1;
 
-    coreMesh.rotation.y = -t * 0.35;
-    coreMesh.rotation.x = t * 0.22;
-    coreWire.rotation.y = t * 0.2;
-    const corePulse = 1 + Math.sin(t * 2.1) * 0.045;
-    coreMesh.scale.setScalar(corePulse);
-
-    rings.forEach((ring, i) => {{
-      ring.rotation.z += 0.0025 * (i % 2 === 0 ? 1 : -1);
-      ring.rotation.x += 0.0012 * (i + 1) * 0.5;
-    }});
-
-    // Gentle breathing float on each node
-    for (let i = 0; i < totalNodes; i++) {{
-      const d = nodeData[i];
-      const scalePulse = d.size * (1 + Math.sin(t * d.speed + d.phase) * 0.14);
-      nodeMeshes[i].scale.setScalar(scalePulse);
-      nodeMeshes[i].rotation.y = t * 0.9 + d.phase;
+    if (CFG.animate) {{
+      coreMesh.rotation.y = -t * 0.3;
+      coreWire.rotation.y = t * 0.18;
+      rings.forEach((r, idx) => {{ r.rotation.z += 0.0022 * (idx % 2 === 0 ? 1 : -1); }});
+      for (let k = 0; k < pulseCount; k++) {{
+        const p = pulses[k];
+        p.t = (p.t + 0.008 * p.speed) % 1;
+        tmpV.lerpVectors(positions[p.pair[0]].v, positions[p.pair[1]].v, p.t);
+        dummy.position.copy(tmpV);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        pulseInst.setMatrixAt(k, dummy.matrix);
+      }}
+      pulseInst.instanceMatrix.needsUpdate = true;
+      stars.rotation.y = t * 0.025;
     }}
-
-    // Move synaptic pulses along edges
-    for (let k = 0; k < pulses.length; k++) {{
-      const p = pulses[k];
-      p.t = (p.t + 0.008 * p.speed) % 1;
-      const a = nodeData[p.pair[0]].basePos;
-      const b = nodeData[p.pair[1]].basePos;
-      p.mesh.position.lerpVectors(a, b, p.t);
-    }}
-
-    stars.rotation.y = t * 0.03;
-    stars.position.y = Math.sin(t * 0.6) * 0.15;
-
     renderer.render(scene, camera);
   }}
   animate();
+
+  window.addEventListener("pagehide", () => {{
+    cancelAnimationFrame(rafId);
+    nodeGeo.dispose(); nodeMat.dispose(); edgeGeo.dispose(); starGeo.dispose();
+    renderer.dispose();
+  }});
 }})();
 </script>
 </body>
@@ -454,20 +288,34 @@ def render_hero_3d_model(height_px: int = 470) -> str:
 def render_subgraph_3d(
     subgraph: dict[str, Any],
     entity_colors: dict[str, str],
-    height_px: int = 540,
+    height_px: int = 660,
+    layout_mode: str = "Force-Directed Network",
+    perf_preset: str = "Balanced",
+    rel_filter: Optional[list[str]] = None,
+    animations_enabled: bool = True,
 ) -> str:
-    """Render an interactive 3D Three.js force-layout view of a Neo4j subgraph."""
+    """Render an InstancedMesh-optimized 3D Knowledge Universe for real Neo4j subgraphs."""
+    allowed_rels = set(rel_filter) if rel_filter else None
+    raw_edges = [
+        {
+            "source": str(e["source"]),
+            "target": str(e["target"]),
+            "label": str(e.get("label", "RELATED")),
+        }
+        for e in subgraph.get("edges", [])
+        if allowed_rels is None or str(e.get("label", "")) in allowed_rels
+    ]
+
     nodes_payload = []
     for n in subgraph.get("nodes", []):
         group = n.get("group", "Entity")
         if group == "Article":
-            color, radius = "#C6B2FF", 0.34
+            color = "#8B5CF6"
         elif group == "Chunk":
-            color, radius = "#D9F797", 0.26
+            color = "#00D9FF"
         else:
             etype = n.get("entity_type", "Biomedical Concept")
-            color = entity_colors.get(etype, "#B5B0C3")
-            radius = 0.20
+            color = entity_colors.get(etype, "#94A3B8")
         nodes_payload.append(
             {
                 "id": str(n["id"]),
@@ -476,20 +324,18 @@ def render_subgraph_3d(
                 "group": group,
                 "entity_type": n.get("entity_type", group),
                 "color": color,
-                "radius": radius,
             }
         )
 
-    edges_payload = [
+    cfg = PERF_PRESETS.get(perf_preset, PERF_PRESETS["Balanced"])
+    payload_json = json.dumps(
         {
-            "source": str(e["source"]),
-            "target": str(e["target"]),
-            "label": str(e.get("label", "")),
+            "nodes": nodes_payload,
+            "edges": raw_edges,
+            "layout": layout_mode,
+            "cfg": {**cfg, "animate": bool(animations_enabled), "preset": perf_preset},
         }
-        for e in subgraph.get("edges", [])
-    ]
-
-    data_json = json.dumps({"nodes": nodes_payload, "edges": edges_payload})
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -499,456 +345,905 @@ def render_subgraph_3d(
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
-    width: 100%;
-    height: {height_px}px;
-    overflow: hidden;
-    background: #17151E;
-    font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
-    color: #f5f3fa;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    overscroll-behavior: none;
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: #050810;
+    font-family: "IBM Plex Mono", Consolas, monospace;
+    color: #F8FAFC;
+    user-select: none; -webkit-user-select: none; overscroll-behavior: none;
   }}
   #wrap {{
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 20px;
-    border: 1px solid rgba(203, 186, 255, 0.22);
+    position: relative; width: 100%; height: 100%;
+    border-radius: 18px; border: 1px solid rgba(0, 217, 255, 0.22);
     overflow: hidden;
-    background: radial-gradient(circle at 50% 48%, #272038 0%, #17151e 74%);
+    background: radial-gradient(circle at 50% 45%, #0f172a 0%, #050810 78%);
   }}
   canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }}
   canvas:active {{ cursor: grabbing; }}
+  #topbar {{
+    position: absolute; left: 12px; top: 12px; right: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    z-index: 15; pointer-events: none;
+  }}
+  .ctrl-group {{ display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; align-items: center; }}
+  .ctrl-group button, .ctrl-group input {{
+    padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(0, 217, 255, 0.28);
+    background: rgba(11, 17, 32, 0.84);
+    color: #E2E8F0; font: 600 10.5px/1 "IBM Plex Mono", Consolas, monospace;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }}
+  .ctrl-group button {{ cursor: pointer; }}
+  .ctrl-group button.active {{ border-color: #00D9FF; color: #00D9FF; }}
+  .ctrl-group input {{ width: 165px; outline: none; font-weight: 500; }}
+  .ctrl-group input:focus {{ border-color: #00D9FF; }}
+  #fps {{
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.78);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #10B981; font-size: 10px; pointer-events: none;
+  }}
+  #inspector {{
+    position: absolute; right: 14px; bottom: 54px; width: 270px; max-height: 220px; overflow-y: auto;
+    display: none; padding: 12px 14px; border-radius: 14px;
+    background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(0, 217, 255, 0.42);
+    backdrop-filter: blur(12px); z-index: 18; font-size: 11px; line-height: 1.45;
+  }}
+  #inspector .tag {{ color: #00D9FF; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; }}
+  #inspector .name {{ font-size: 13px; font-weight: 700; color: #F8FAFC; margin: 3px 0 6px; word-break: break-word; }}
+  #inspector .desc {{ color: #94A3B8; font-size: 10.5px; }}
   #tooltip {{
-    position: absolute;
-    pointer-events: none;
-    display: none;
-    max-width: 310px;
-    padding: 10px 13px;
-    border-radius: 12px;
-    background: rgba(20, 18, 28, 0.92);
-    border: 1px solid rgba(203, 186, 255, 0.45);
-    backdrop-filter: blur(8px);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
-    font-size: 12px;
-    line-height: 1.45;
-    z-index: 20;
+    position: absolute; pointer-events: none; display: none; max-width: 280px;
+    padding: 8px 11px; border-radius: 10px;
+    background: rgba(11, 17, 32, 0.94); border: 1px solid rgba(139, 92, 246, 0.5);
+    font-size: 11px; line-height: 1.4; z-index: 20;
   }}
-  #tooltip .tt-tag {{
-    display: inline-block;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #D9F797;
-    margin-bottom: 4px;
-  }}
-  #tooltip .tt-title {{ color: #f5f3fa; font-weight: 600; word-break: break-word; }}
   #legend {{
-    position: absolute;
-    left: 14px;
-    bottom: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 7px 12px;
-    border-radius: 999px;
-    background: rgba(20, 18, 28, 0.78);
-    border: 1px solid rgba(203, 186, 255, 0.22);
-    font-size: 11px;
-    color: #cfc9de;
-    z-index: 10;
+    position: absolute; left: 12px; bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 9px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(11, 17, 32, 0.82); border: 1px solid rgba(148, 163, 184, 0.22);
+    font-size: 10.5px; color: #CBD5E1; z-index: 10;
   }}
   #legend span {{ display: inline-flex; align-items: center; gap: 5px; }}
   #legend i {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; }}
-  #controls {{
-    position: absolute;
-    left: 14px;
-    top: 14px;
-    display: flex;
-    gap: 6px;
-    z-index: 12;
-  }}
-  #controls button {{
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(203, 186, 255, 0.28);
-    background: rgba(20, 18, 28, 0.82);
-    color: #e9e4f5;
-    font: 600 10.5px/1 "IBM Plex Mono", Consolas, monospace;
-    cursor: pointer;
-    backdrop-filter: blur(8px);
-  }}
-  #controls button.active {{
-    border-color: rgba(217, 247, 151, 0.55);
-    color: #D9F797;
-  }}
-  #hint {{
-    position: absolute;
-    right: 14px;
-    top: 14px;
-    padding: 6px 11px;
-    border-radius: 999px;
-    background: rgba(20, 18, 28, 0.75);
-    border: 1px solid rgba(203, 186, 255, 0.22);
-    font-size: 10.5px;
-    color: #b9b3c8;
-    z-index: 10;
-  }}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="controls">
-    <button id="btnLabels" class="active">Labels: ON</button>
-    <button id="btnSpin" class="active">Orbit: ON</button>
-    <button id="btnReset">Reset</button>
+  <div id="topbar">
+    <div class="ctrl-group">
+      <input id="searchBox" type="text" placeholder="Fly to node..." />
+      <button id="btnLabels" class="active">Labels: ON</button>
+      <button id="btnEdges" class="active">Edges: ON</button>
+      <button id="btnSpin" class="active">Orbit: ON</button>
+      <button id="btnReset">Reset</button>
+      <button id="btnSnap">PNG</button>
+      <button id="btnFs">Fullscreen</button>
+    </div>
+    <div id="fps">LIVE NEO4J · -- FPS</div>
   </div>
-  <div id="hint">Drag to orbit · Scroll/Pinch zoom · Tap/Hover nodes</div>
-  <div id="legend">
-    <span><i style="background:#C6B2FF"></i>Article</span>
-    <span><i style="background:#D9F797"></i>Chunk</span>
-    <span><i style="background:#BDA6FA"></i>Gene/Protein</span>
-    <span><i style="background:#FFA8AC"></i>Disease</span>
-    <span><i style="background:#89D8C7"></i>Drug</span>
-    <span><i style="background:#C8E98D"></i>Cell/Anatomy</span>
-  </div>
+  <div id="inspector"></div>
   <div id="tooltip"></div>
+  <div id="legend">
+    <span><i style="background:#8B5CF6"></i>Article</span>
+    <span><i style="background:#00D9FF"></i>Chunk</span>
+    <span><i style="background:#10B981"></i>Drug</span>
+    <span><i style="background:#F43F5E"></i>Disease</span>
+    <span><i style="background:#F59E0B"></i>Assay</span>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (function() {{
-  const DATA = {data_json};
+  const PAYLOAD = {payload_json};
+  const CFG = PAYLOAD.cfg;
   const wrap = document.getElementById("wrap");
   const tooltip = document.getElementById("tooltip");
-  const W = wrap.clientWidth || 900;
+  const inspector = document.getElementById("inspector");
+  const fpsEl = document.getElementById("fps");
+  const W = wrap.clientWidth || 920;
   const H = wrap.clientHeight || {height_px};
 
-  if (typeof THREE === "undefined" || !DATA.nodes.length) {{
-    wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#b9b3c8;">3D WebGL unavailable. Switch to 2D PyVis view.</div>';
+  if (typeof THREE === "undefined" || !PAYLOAD.nodes.length) {{
+    wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">3D WebGL unavailable. Switch to 2D PyVis view.</div>';
     return;
   }}
 
-  const renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let renderer;
+  try {{
+    renderer = new THREE.WebGLRenderer({{ antialias: CFG.preset !== "Battery Saver", alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }});
+  }} catch (e) {{
+    wrap.innerHTML += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;">WebGL context unavailable. Switch to 2D PyVis view.</div>';
+    return;
+  }}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CFG.max_dpr));
   renderer.setSize(W, H);
   wrap.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 200);
-  camera.position.set(0, 1.5, 13.5);
+  scene.fog = new THREE.FogExp2(0x050810, 0.024);
+  const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 220);
 
-  scene.add(new THREE.AmbientLight(0xdad0f5, 0.85));
-  const l1 = new THREE.PointLight(0xcbbaff, 3.0, 40);
-  l1.position.set(8, 10, 10);
-  scene.add(l1);
-  const l2 = new THREE.PointLight(0xd9f797, 2.2, 36);
-  l2.position.set(-9, -6, 8);
-  scene.add(l2);
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+  const l1 = new THREE.PointLight(0x00d9ff, 3.0, 48); l1.position.set(10, 12, 12); scene.add(l1);
+  const l2 = new THREE.PointLight(0x8b5cf6, 2.5, 42); l2.position.set(-10, -8, 10); scene.add(l2);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Deterministic 3D Fibonacci + group-radius initial layout, then quick force relaxation
-  const nodes = DATA.nodes.map((n, i) => {{
-    const phi = Math.acos(1 - 2 * (i + 0.5) / Math.max(DATA.nodes.length, 1));
-    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    const baseR = n.group === "Article" ? 2.2 : (n.group === "Chunk" ? 3.8 : 5.4);
-    return {{
-      ...n,
-      pos: new THREE.Vector3(
-        baseR * Math.sin(phi) * Math.cos(theta),
-        baseR * Math.cos(phi),
-        baseR * Math.sin(phi) * Math.sin(theta)
-      ),
-      vel: new THREE.Vector3()
-    }};
-  }});
+  // Build graph nodes & degree map
+  const nodes = PAYLOAD.nodes.map((n, i) => ({{ ...n, idx: i, pos: new THREE.Vector3(), vel: new THREE.Vector3(), neighbors: new Set() }}));
   const byId = new Map(nodes.map(n => [n.id, n]));
-  const edges = DATA.edges
-    .map(e => ({{ source: byId.get(e.source), target: byId.get(e.target), label: e.label }}))
-    .filter(e => e.source && e.target);
+  const edges = PAYLOAD.edges.map(e => ({{ source: byId.get(e.source), target: byId.get(e.target), label: e.label }})).filter(e => e.source && e.target);
+  edges.forEach(e => {{ e.source.neighbors.add(e.target.idx); e.target.neighbors.add(e.source.idx); }});
 
-  // Run 90 iterations of lightweight 3D spring-repulsion relaxation
-  for (let iter = 0; iter < 90; iter++) {{
-    for (let i = 0; i < nodes.length; i++) {{
-      for (let j = i + 1; j < nodes.length; j++) {{
-        const diff = new THREE.Vector3().subVectors(nodes[i].pos, nodes[j].pos);
-        const distSq = Math.max(diff.lengthSq(), 0.25);
-        const f = 0.65 / distSq;
-        diff.normalize().multiplyScalar(f);
-        nodes[i].vel.add(diff);
-        nodes[j].vel.sub(diff);
+  // Compute 7 distinct 3D scientific layout modes
+  const mode = PAYLOAD.layout;
+  const N = Math.max(nodes.length, 1);
+  if (mode === "Hierarchical Research Network") {{
+    const tiers = {{ Article: 3.4, Chunk: 0.0, Entity: -3.4 }};
+    const counts = {{ Article: 0, Chunk: 0, Entity: 0 }};
+    nodes.forEach(n => counts[n.group] = (counts[n.group] || 0) + 1);
+    const seen = {{ Article: 0, Chunk: 0, Entity: 0 }};
+    nodes.forEach(n => {{
+      const k = seen[n.group]++;
+      const total = Math.max(counts[n.group], 1);
+      const angle = (k / total) * Math.PI * 2;
+      const rad = n.group === "Article" ? 2.6 : (n.group === "Chunk" ? 4.4 : 6.0);
+      n.pos.set(rad * Math.cos(angle), tiers[n.group] ?? -3.2, rad * Math.sin(angle));
+    }});
+  }} else if (mode === "Galaxy Clusters") {{
+    const types = [...new Set(nodes.map(n => n.entity_type || n.group))];
+    nodes.forEach((n, i) => {{
+      const arm = types.indexOf(n.entity_type || n.group);
+      const frac = i / N;
+      const angle = arm * ((Math.PI * 2) / Math.max(types.length, 1)) + frac * 4.8;
+      const r = 1.2 + frac * 6.2;
+      n.pos.set(r * Math.cos(angle), (Math.sin(i * 3.1) * 0.9), r * Math.sin(angle));
+    }});
+  }} else if (mode === "Spherical Knowledge Graph") {{
+    nodes.forEach((n, i) => {{
+      const phi = Math.acos(1 - 2 * (i + 0.5) / N);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = n.group === "Article" ? 2.2 : (n.group === "Chunk" ? 4.2 : 6.2);
+      n.pos.set(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+    }});
+  }} else if (mode === "Community Clusters" || mode === "Entity Relationship View") {{
+    const buckets = [...new Set(nodes.map(n => mode === "Entity Relationship View" ? n.entity_type : n.group))];
+    nodes.forEach((n, i) => {{
+      const b = buckets.indexOf(mode === "Entity Relationship View" ? n.entity_type : n.group);
+      const ca = (b / Math.max(buckets.length, 1)) * Math.PI * 2;
+      const cx = Math.cos(ca) * 3.6, cz = Math.sin(ca) * 3.6;
+      const la = i * 2.399;
+      const lr = 0.7 + ((i % 7) * 0.34);
+      n.pos.set(cx + Math.cos(la) * lr, Math.sin(i * 1.7) * 1.4, cz + Math.sin(la) * lr);
+    }});
+  }} else {{
+    // Force-Directed Network & Query-Specific Subgraph
+    nodes.forEach((n, i) => {{
+      const phi = Math.acos(1 - 2 * (i + 0.5) / N);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = mode === "Query-Specific Subgraph"
+        ? (n.group === "Chunk" ? 1.8 : (n.group === "Article" ? 3.5 : 5.0))
+        : (n.group === "Article" ? 2.2 : (n.group === "Chunk" ? 3.6 : 5.2));
+      n.pos.set(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+    }});
+    const iters = nodes.length > 80 ? 55 : 85;
+    for (let iter = 0; iter < iters; iter++) {{
+      for (let i = 0; i < nodes.length; i++) {{
+        for (let j = i + 1; j < nodes.length; j++) {{
+          const diff = new THREE.Vector3().subVectors(nodes[i].pos, nodes[j].pos);
+          const distSq = Math.max(diff.lengthSq(), 0.25);
+          diff.normalize().multiplyScalar(0.68 / distSq);
+          nodes[i].vel.add(diff); nodes[j].vel.sub(diff);
+        }}
+      }}
+      for (const e of edges) {{
+        const diff = new THREE.Vector3().subVectors(e.target.pos, e.source.pos);
+        const dist = diff.length() || 0.01;
+        diff.normalize().multiplyScalar((dist - 2.35) * 0.048);
+        e.source.vel.add(diff); e.target.vel.sub(diff);
+      }}
+      for (const n of nodes) {{
+        n.vel.addScaledVector(n.pos, -0.012);
+        n.vel.multiplyScalar(0.82);
+        n.pos.add(n.vel);
       }}
     }}
-    for (const e of edges) {{
-      const diff = new THREE.Vector3().subVectors(e.target.pos, e.source.pos);
-      const dist = diff.length() || 0.01;
-      const force = (dist - 2.35) * 0.045;
-      diff.normalize().multiplyScalar(force);
-      e.source.vel.add(diff);
-      e.target.vel.sub(diff);
-    }}
-    for (const n of nodes) {{
-      n.vel.addScaledVector(n.pos, -0.012);
-      n.vel.multiplyScalar(0.82);
-      n.pos.add(n.vel);
-    }}
   }}
 
-  // Re-center graph centroid to (0,0,0) and auto-fit camera distance so nodes never clip edges
+  // Re-center centroid to (0,0,0) and auto-fit camera distance
   const centroid = new THREE.Vector3();
-  for (const n of nodes) centroid.add(n.pos);
-  centroid.divideScalar(Math.max(nodes.length, 1));
-  let maxRadius = 2.5;
-  for (const n of nodes) {{
-    n.pos.sub(centroid);
-    maxRadius = Math.max(maxRadius, n.pos.length());
-  }}
-  const fitZ = Math.max(9.5, maxRadius * 2.65);
-  camera.position.set(0, 0.5, fitZ);
+  nodes.forEach(n => centroid.add(n.pos));
+  centroid.divideScalar(N);
+  let maxRadius = 2.8;
+  nodes.forEach(n => {{ n.pos.sub(centroid); maxRadius = Math.max(maxRadius, n.pos.length()); }});
+  const fitZ = Math.max(10.0, maxRadius * 2.55);
+  camera.position.set(0, 0.6, fitZ);
 
-  // Compute node degree for Knowledge Graph hub sizing
-  const degMap = new Map(nodes.map(n => [n.id, 0]));
-  for (const e of edges) {{
-    degMap.set(e.source.id, (degMap.get(e.source.id) || 0) + 1);
-    degMap.set(e.target.id, (degMap.get(e.target.id) || 0) + 1);
-  }}
+  // InstancedMesh for ALL nodes (1 GPU draw call)
+  const sphereGeo = new THREE.SphereGeometry(1, 20, 20);
+  const sphereMat = new THREE.MeshStandardMaterial({{ roughness: 0.22, metalness: 0.22, emissive: 0x0f172a, emissiveIntensity: 0.45 }});
+  const instNodes = new THREE.InstancedMesh(sphereGeo, sphereMat, nodes.length);
+  const dummy = new THREE.Object3D();
+  const baseColors = [];
+  const baseScales = [];
 
-  // Helper: crisp high-DPI floating 3D label pill
-  function makeLabelSprite(text, accentHex, isHub) {{
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    const fontSize = isHub ? 26 : 22;
-    ctx.font = `600 ${{fontSize}}px "IBM Plex Mono", "Segoe UI", sans-serif`;
-    const shortTxt = text.length > 24 ? text.slice(0, 22) + "…" : text;
-    const tw = Math.ceil(ctx.measureText(shortTxt).width);
-    const padX = 16, padY = 8;
-    canvas.width = tw + padX * 2;
-    canvas.height = fontSize + padY * 2 + 4;
-    ctx.font = `600 ${{fontSize}}px "IBM Plex Mono", "Segoe UI", sans-serif`;
-    ctx.fillStyle = "rgba(18, 16, 26, 0.86)";
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 2.5;
-    const r = canvas.height / 2;
-    ctx.beginPath();
-    ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, r);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#f5f3fa";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(shortTxt, canvas.width / 2, canvas.height / 2 + 1);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.minFilter = THREE.LinearFilter;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({{ map: tex, transparent: true, depthTest: false }}));
-    const scale = isHub ? 0.011 : 0.009;
-    sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
-    return sprite;
-  }}
+  nodes.forEach((n, i) => {{
+    const deg = n.neighbors.size;
+    const rad = n.group === "Article" ? 0.38 : (n.group === "Chunk" ? 0.26 : Math.min(0.42, 0.19 + deg * 0.04));
+    baseScales.push(rad);
+    const col = new THREE.Color(n.color);
+    baseColors.push(col);
+    dummy.position.copy(n.pos);
+    dummy.scale.setScalar(rad);
+    dummy.updateMatrix();
+    instNodes.setMatrixAt(i, dummy.matrix);
+    instNodes.setColorAt(i, col);
+  }});
+  instNodes.instanceMatrix.needsUpdate = true;
+  if (instNodes.instanceColor) instNodes.instanceColor.needsUpdate = true;
+  root.add(instNodes);
 
-  // Helper: soft glowing aura behind each node
-  function makeGlowSprite(hexColor, size) {{
-    const c = document.createElement("canvas");
-    c.width = 128; c.height = 128;
-    const gctx = c.getContext("2d");
-    const grad = gctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-    grad.addColorStop(0, hexColor);
-    grad.addColorStop(0.35, hexColor + "66");
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, 128, 128);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({{ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }}));
-    sp.scale.set(size, size, 1);
-    return sp;
-  }}
-
-  // Build 3D Knowledge Graph node spheres + glow halos + floating text labels
-  const sphereGeo = new THREE.SphereGeometry(1, 24, 24);
-  const pickables = [];
-  const labelSprites = [];
-
-  nodes.forEach((n, idx) => {{
-    const deg = degMap.get(n.id) || 1;
-    const isHub = deg >= 3 || n.group === "Article";
-    const radius = n.group === "Article"
-      ? 0.38
-      : (n.group === "Chunk" ? 0.24 : Math.min(0.42, 0.20 + deg * 0.04));
-
-    const mat = new THREE.MeshStandardMaterial({{
-      color: n.color,
-      emissive: n.color,
-      emissiveIntensity: isHub ? 0.72 : 0.52,
-      roughness: 0.22,
-      metalness: 0.18
+  // Optional additive glow halos (preset-gated)
+  if (CFG.halos) {{
+    const glowTexCache = new Map();
+    function getGlowTex(hex) {{
+      if (glowTexCache.has(hex)) return glowTexCache.get(hex);
+      const c = document.createElement("canvas"); c.width = 96; c.height = 96;
+      const g = c.getContext("2d");
+      const gr = g.createRadialGradient(48, 48, 4, 48, 48, 46);
+      gr.addColorStop(0, hex); gr.addColorStop(0.35, hex + "55"); gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+      const t = new THREE.CanvasTexture(c);
+      glowTexCache.set(hex, t);
+      return t;
+    }}
+    nodes.forEach((n, i) => {{
+      if (n.neighbors.size >= 2 || n.group === "Article") {{
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({{ map: getGlowTex(n.color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }}));
+        sp.position.copy(n.pos);
+        sp.scale.setScalar(baseScales[i] * 4.8);
+        root.add(sp);
+      }}
     }});
-    const mesh = new THREE.Mesh(sphereGeo, mat);
-    mesh.position.copy(n.pos);
-    mesh.scale.setScalar(radius);
-    mesh.userData = {{ node: n, baseScale: radius, phase: idx * 0.6 }};
-    root.add(mesh);
-    pickables.push(mesh);
+  }}
 
-    const glow = makeGlowSprite(n.color, radius * 5.2);
-    glow.position.copy(n.pos);
-    root.add(glow);
-
-    const lbl = makeLabelSprite(n.label, n.color, isHub);
-    lbl.position.set(n.pos.x, n.pos.y + radius + 0.34, n.pos.z);
-    root.add(lbl);
-    labelSprites.push(lbl);
+  // Distance-gated high-DPI label sprites (capped by performance preset)
+  const labelSprites = [];
+  const rankedNodes = [...nodes].sort((a, b) => (b.neighbors.size + (b.group === "Article" ? 3 : 0)) - (a.neighbors.size + (a.group === "Article" ? 3 : 0)));
+  rankedNodes.slice(0, CFG.max_labels).forEach(n => {{
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d");
+    const fs = 22;
+    ctx.font = `600 ${{fs}}px "IBM Plex Mono", sans-serif`;
+    const txt = n.label.length > 22 ? n.label.slice(0, 20) + "…" : n.label;
+    const tw = Math.ceil(ctx.measureText(txt).width);
+    c.width = tw + 28; c.height = fs + 18;
+    ctx.font = `600 ${{fs}}px "IBM Plex Mono", sans-serif`;
+    ctx.fillStyle = "rgba(5, 8, 16, 0.86)";
+    ctx.strokeStyle = n.color; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.roundRect(2, 2, c.width - 4, c.height - 4, c.height / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#F8FAFC"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, c.width / 2, c.height / 2 + 1);
+    const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({{ map: tex, transparent: true, depthTest: false }}));
+    sp.scale.set(c.width * 0.0092, c.height * 0.0092, 1);
+    sp.position.set(n.pos.x, n.pos.y + baseScales[n.idx] + 0.34, n.pos.z);
+    sp.userData = {{ nodeIdx: n.idx }};
+    root.add(sp);
+    labelSprites.push(sp);
   }});
 
-  // Build color-coded relationship edges (HAS_CHUNK=violet, MENTIONS=mint, SEMANTIC_SIMILAR=lime)
-  const edgeColorsByType = {{
-    "HAS_CHUNK": 0x9b82e8,
-    "MENTIONS": 0x6ec7b8,
-    "SEMANTIC_SIMILAR": 0xd9f797
-  }};
+  // Batched color-coded edges
+  const edgeGroup = new THREE.Group();
+  const edgeColorsByType = {{ HAS_CHUNK: 0x8b5cf6, MENTIONS: 0x00d9ff, SEMANTIC_SIMILAR: 0x10b981 }};
   const edgeBuckets = new Map();
-  for (const e of edges) {{
-    const col = edgeColorsByType[e.label] || 0x8f82b0;
+  edges.forEach(e => {{
+    const col = edgeColorsByType[e.label] || 0x64748b;
     if (!edgeBuckets.has(col)) edgeBuckets.set(col, []);
-    edgeBuckets.get(col).push(
-      e.source.pos.x, e.source.pos.y, e.source.pos.z,
-      e.target.pos.x, e.target.pos.y, e.target.pos.z
-    );
-  }}
+    edgeBuckets.get(col).push(e.source.pos.x, e.source.pos.y, e.source.pos.z, e.target.pos.x, e.target.pos.y, e.target.pos.z);
+  }});
   edgeBuckets.forEach((coords, col) => {{
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(coords, 3));
-    root.add(new THREE.LineSegments(
-      g,
-      new THREE.LineBasicMaterial({{ color: col, transparent: true, opacity: 0.48 }})
-    ));
+    edgeGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({{ color: col, transparent: true, opacity: 0.44 }})));
   }});
+  root.add(edgeGroup);
 
-  // Travelling edge pulses
-  const pulseCount = Math.min(34, edges.length);
-  const pulseMeshes = [];
-  const pGeo = new THREE.SphereGeometry(0.06, 10, 10);
+  // Instanced travelling edge pulses
+  const pulseCount = Math.min(CFG.pulses, edges.length);
+  const pulseInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.052, 8, 8), new THREE.MeshBasicMaterial({{ color: 0x00d9ff }}), Math.max(pulseCount, 1));
+  const pulses = [];
   for (let k = 0; k < pulseCount; k++) {{
-    const edge = edges[Math.floor((k / Math.max(pulseCount, 1)) * edges.length)];
-    const pCol = edgeColorsByType[edge.label] || 0xd9f797;
-    const mesh = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({{ color: pCol }}));
-    root.add(mesh);
-    pulseMeshes.push({{ mesh, edge, t: Math.random(), speed: 0.25 + Math.random() * 0.42 }});
+    pulses.push({{ edge: edges[Math.floor((k / Math.max(pulseCount, 1)) * edges.length)], t: Math.random(), speed: 0.25 + Math.random() * 0.4 }});
+  }}
+  if (pulseCount > 0) root.add(pulseInst);
+
+  // Camera orbit, fly-to target, selection highlight, and HUD controls
+  let dragging = false, lx = 0, ly = 0, targetRotY = 0, targetRotX = 0.2, targetZ = fitZ;
+  let camLookTarget = new THREE.Vector3(0, 0, 0);
+  let camPosOffset = new THREE.Vector3(0, 0.6, 0);
+  let selectedIdx = -1, hoveredIdx = -1;
+  let showLabels = true, showEdges = true, autoSpin = CFG.animate;
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2(-99, -99);
+
+  function focusNode(idx) {{
+    selectedIdx = idx;
+    const n = nodes[idx];
+    autoSpin = false;
+    btnSpin.textContent = "Orbit: OFF"; btnSpin.classList.remove("active");
+    camLookTarget.copy(n.pos);
+    targetZ = Math.max(4.5, fitZ * 0.45);
+    const dimColor = new THREE.Color(0x1e293b);
+    for (let i = 0; i < nodes.length; i++) {{
+      const keep = i === idx || n.neighbors.has(i);
+      instNodes.setColorAt(i, keep ? baseColors[i] : dimColor);
+      dummy.position.copy(nodes[i].pos);
+      dummy.scale.setScalar(i === idx ? baseScales[i] * 1.5 : baseScales[i]);
+      dummy.updateMatrix();
+      instNodes.setMatrixAt(i, dummy.matrix);
+    }}
+    instNodes.instanceMatrix.needsUpdate = true;
+    if (instNodes.instanceColor) instNodes.instanceColor.needsUpdate = true;
+    inspector.innerHTML = `<div class="tag">${{n.group}} · ${{n.entity_type}} · ${{n.neighbors.size}} links</div><div class="name">${{n.label}}</div><div class="desc">${{n.title.slice(0, 260)}}</div>`;
+    inspector.style.display = "block";
   }}
 
-  // HUD toggle controls (Labels, Orbit, Reset)
-  let showLabels = true;
-  let autoSpin = true;
+  function resetView() {{
+    selectedIdx = -1;
+    camLookTarget.set(0, 0, 0);
+    targetRotY = 0; targetRotX = 0.2; targetZ = fitZ;
+    inspector.style.display = "none";
+    for (let i = 0; i < nodes.length; i++) {{
+      instNodes.setColorAt(i, baseColors[i]);
+      dummy.position.copy(nodes[i].pos);
+      dummy.scale.setScalar(baseScales[i]);
+      dummy.updateMatrix();
+      instNodes.setMatrixAt(i, dummy.matrix);
+    }}
+    instNodes.instanceMatrix.needsUpdate = true;
+    if (instNodes.instanceColor) instNodes.instanceColor.needsUpdate = true;
+  }}
+
   const btnLabels = document.getElementById("btnLabels");
+  const btnEdges = document.getElementById("btnEdges");
   const btnSpin = document.getElementById("btnSpin");
-  const btnReset = document.getElementById("btnReset");
+  const searchBox = document.getElementById("searchBox");
+
   btnLabels.addEventListener("click", () => {{
     showLabels = !showLabels;
     btnLabels.textContent = showLabels ? "Labels: ON" : "Labels: OFF";
     btnLabels.classList.toggle("active", showLabels);
-    labelSprites.forEach(s => s.visible = showLabels);
+  }});
+  btnEdges.addEventListener("click", () => {{
+    showEdges = !showEdges;
+    edgeGroup.visible = showEdges;
+    if (pulseCount > 0) pulseInst.visible = showEdges;
+    btnEdges.textContent = showEdges ? "Edges: ON" : "Edges: OFF";
+    btnEdges.classList.toggle("active", showEdges);
   }});
   btnSpin.addEventListener("click", () => {{
     autoSpin = !autoSpin;
     btnSpin.textContent = autoSpin ? "Orbit: ON" : "Orbit: OFF";
     btnSpin.classList.toggle("active", autoSpin);
   }});
-  btnReset.addEventListener("click", () => {{
-    targetRotY = 0;
-    targetRotX = 0.2;
-    targetZ = fitZ;
+  document.getElementById("btnReset").addEventListener("click", resetView);
+  document.getElementById("btnSnap").addEventListener("click", () => {{
+    renderer.render(scene, camera);
+    const a = document.createElement("a");
+    a.download = "pubgraph3d_snapshot.png";
+    a.href = renderer.domElement.toDataURL("image/png");
+    a.click();
+  }});
+  document.getElementById("btnFs").addEventListener("click", () => {{
+    if (!document.fullscreenElement) wrap.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }});
+  searchBox.addEventListener("keydown", e => {{
+    if (e.key === "Enter") {{
+      const q = searchBox.value.trim().toLowerCase();
+      if (!q) {{ resetView(); return; }}
+      const found = nodes.find(n => n.label.toLowerCase().includes(q) || n.title.toLowerCase().includes(q));
+      if (found) focusNode(found.idx);
+    }}
   }});
 
-  // Camera orbit & raycasting hover
-  let dragging = false, lx = 0, ly = 0;
-  let targetRotY = 0, targetRotX = 0.2;
-  let targetZ = fitZ;
-  const raycaster = new THREE.Raycaster();
-  const mouse = new THREE.Vector2(-99, -99);
-
-  renderer.domElement.addEventListener("pointerdown", e => {{
-    dragging = true;
-    lx = e.clientX;
-    ly = e.clientY;
-    // Allow tap-to-inspect on iOS/Android touch devices
-    const rect = renderer.domElement.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    tooltip.style.left = Math.min(rect.width - 280, Math.max(10, e.clientX - rect.left + 12)) + "px";
-    tooltip.style.top = Math.min(rect.height - 90, Math.max(10, e.clientY - rect.top + 12)) + "px";
+  let downX = 0, downY = 0, pinchDist = 0;
+  renderer.domElement.addEventListener("pointerdown", e => {{ dragging = true; lx = downX = e.clientX; ly = downY = e.clientY; }});
+  window.addEventListener("pointerup", e => {{
+    if (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 5) {{
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObject(instNodes, false);
+      if (hits.length > 0 && hits[0].instanceId !== undefined) focusNode(hits[0].instanceId);
+      else if (selectedIdx !== -1) resetView();
+    }}
+    dragging = false;
   }});
-  window.addEventListener("pointerup", () => dragging = false);
   window.addEventListener("pointermove", e => {{
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     if (dragging) {{
-      targetRotY += (e.clientX - lx) * 0.007;
-      targetRotX = Math.max(-1.3, Math.min(1.3, targetRotX + (e.clientY - ly) * 0.007));
+      targetRotY += (e.clientX - lx) * 0.0065;
+      targetRotX = Math.max(-1.3, Math.min(1.3, targetRotX + (e.clientY - ly) * 0.0065));
       lx = e.clientX; ly = e.clientY;
     }}
     if (tooltip.style.display === "block") {{
-      tooltip.style.left = Math.min(rect.width - 320, Math.max(10, e.clientX - rect.left + 14)) + "px";
+      tooltip.style.left = Math.min(rect.width - 280, Math.max(10, e.clientX - rect.left + 14)) + "px";
       tooltip.style.top = Math.min(rect.height - 90, Math.max(10, e.clientY - rect.top + 14)) + "px";
     }}
   }});
   renderer.domElement.addEventListener("wheel", e => {{
     e.preventDefault();
-    targetZ = Math.max(5.5, Math.min(26, targetZ + e.deltaY * 0.008));
+    targetZ = Math.max(4.0, Math.min(34, targetZ + e.deltaY * 0.009));
   }}, {{ passive: false }});
-
-  let subPinchDist = 0;
   renderer.domElement.addEventListener("touchstart", e => {{
-    if (e.touches.length === 2) {{
-      subPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    }}
+    if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   }}, {{ passive: true }});
   renderer.domElement.addEventListener("touchmove", e => {{
-    if (e.touches.length === 2 && subPinchDist > 0) {{
+    if (e.touches.length === 2 && pinchDist > 0) {{
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      targetZ = Math.max(5.5, Math.min(26, targetZ - (d - subPinchDist) * 0.025));
-      subPinchDist = d;
+      targetZ = Math.max(4.0, Math.min(34, targetZ - (d - pinchDist) * 0.025));
+      pinchDist = d;
     }}
   }}, {{ passive: false }});
 
-  let hovered = null;
-  const clock = new THREE.Clock();
-  function animate() {{
-    requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
+  window.addEventListener("resize", () => {{
+    const w = wrap.clientWidth || W, h = wrap.clientHeight || H;
+    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+  }});
 
-    if (!dragging && autoSpin) targetRotY += 0.0024;
+  const tmpV = new THREE.Vector3();
+  const worldPos = new THREE.Vector3();
+  let frames = 0, lastFpsTime = performance.now(), rafId = 0;
+
+  function animate() {{
+    rafId = requestAnimationFrame(animate);
+    frames++;
+    const now = performance.now();
+    if (now - lastFpsTime >= 750) {{
+      const fps = Math.round((frames * 1000) / (now - lastFpsTime));
+      fpsEl.textContent = `${{CFG.preset.toUpperCase()}} · ${{nodes.length}}N / ${{edges.length}}E · ${{fps}} FPS`;
+      frames = 0; lastFpsTime = now;
+    }}
+
+    if (!dragging && autoSpin) targetRotY += 0.0022;
     root.rotation.y += (targetRotY - root.rotation.y) * 0.12;
     root.rotation.x += (targetRotX - root.rotation.x) * 0.12;
     camera.position.z += (targetZ - camera.position.z) * 0.1;
+    root.position.x += (-camLookTarget.x - root.position.x) * 0.1;
+    root.position.y += (-camLookTarget.y - root.position.y) * 0.1;
 
-    for (const p of pulseMeshes) {{
-      p.t = (p.t + 0.007 * p.speed) % 1;
-      p.mesh.position.lerpVectors(p.edge.source.pos, p.edge.target.pos, p.t);
+    // Distance-based label LOD
+    for (const sp of labelSprites) {{
+      sp.getWorldPosition(worldPos);
+      const dist = camera.position.distanceTo(worldPos);
+      const isSelected = sp.userData.nodeIdx === selectedIdx;
+      sp.visible = showLabels && (isSelected || dist < CFG.label_dist);
+    }}
+
+    if (CFG.animate && showEdges && pulseCount > 0) {{
+      for (let k = 0; k < pulseCount; k++) {{
+        const p = pulses[k];
+        p.t = (p.t + 0.007 * p.speed) % 1;
+        tmpV.lerpVectors(p.edge.source.pos, p.edge.target.pos, p.t);
+        dummy.position.copy(tmpV); dummy.scale.setScalar(1); dummy.updateMatrix();
+        pulseInst.setMatrixAt(k, dummy.matrix);
+      }}
+      pulseInst.instanceMatrix.needsUpdate = true;
     }}
 
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(pickables, false);
-    if (hits.length > 0) {{
-      const obj = hits[0].object;
-      if (hovered !== obj) {{
-        if (hovered) hovered.scale.setScalar(hovered.userData.baseScale);
-        hovered = obj;
-        hovered.scale.setScalar(hovered.userData.baseScale * 1.45);
-      }}
-      const nd = obj.userData.node;
-      tooltip.innerHTML = `<div class="tt-tag">${{nd.group}} · ${{nd.entity_type}}</div><div class="tt-title">${{nd.label}}</div><div style="color:#b9b3c8;margin-top:4px;font-size:11px;">${{nd.title.slice(0, 140)}}</div>`;
+    const hits = raycaster.intersectObject(instNodes, false);
+    if (hits.length > 0 && hits[0].instanceId !== undefined) {{
+      hoveredIdx = hits[0].instanceId;
+      const nd = nodes[hoveredIdx];
+      tooltip.innerHTML = `<div style="color:#00D9FF;font-size:9.5px;text-transform:uppercase">${{nd.group}} · ${{nd.entity_type}}</div><div style="font-weight:700;margin:2px 0">${{nd.label}}</div><div style="color:#94A3B8;font-size:10px">Click to focus &amp; inspect</div>`;
       tooltip.style.display = "block";
     }} else {{
-      if (hovered) {{ hovered.scale.setScalar(hovered.userData.baseScale); hovered = null; }}
+      hoveredIdx = -1;
       tooltip.style.display = "none";
     }}
-
     renderer.render(scene, camera);
   }}
   animate();
+
+  window.addEventListener("pagehide", () => {{
+    cancelAnimationFrame(rafId);
+    sphereGeo.dispose(); sphereMat.dispose();
+    renderer.dispose();
+  }});
+}})();
+</script>
+</body>
+</html>"""
+
+
+def render_retrieval_replay_3d(
+    query: str,
+    details: dict[str, Any],
+    height_px: int = 380,
+) -> str:
+    """Render an explainable 6-stage GraphRAG retrieval result replay visualizer."""
+    chunks = details.get("chunks", [])
+    sub_qs = details.get("sub_questions", [query])
+    subgraph = details.get("subgraph", {"nodes": [], "edges": []})
+    paths = details.get("reasoning_paths", [])
+    entities = [n["label"] for n in subgraph.get("nodes", []) if n.get("group") == "Entity"][:10]
+    seeds = [f"Article {c.get('article_id', '')}" for c in chunks[:4]]
+
+    stages = [
+        {"id": 1, "title": "1. Query Processing", "color": "#00D9FF", "detail": f"Active sub-queries ({len(sub_qs)}): " + " | ".join(sub_qs[:3])},
+        {"id": 2, "title": "2. Semantic Seed Retrieval", "color": "#8B5CF6", "detail": f"Matched top dense vector/hybrid seeds: {', '.join(seeds) or 'Retrieved passages'}"},
+        {"id": 3, "title": "3. Entity Identification", "color": "#10B981", "detail": f"Biomedical entities linked: {', '.join(entities[:6]) or 'Graph entities'}"},
+        {"id": 4, "title": "4. Multi-Hop Traversal", "color": "#F59E0B", "detail": f"Explored {len(subgraph.get('nodes', []))} nodes, {len(subgraph.get('edges', []))} edges, and {len(paths)} reasoning bridges."},
+        {"id": 5, "title": "5. Evidence Collection", "color": "#00D9FF", "detail": f"Ranked {len(chunks)} evidence passages with relevance-gated hop & GDS centrality scoring."},
+        {"id": 6, "title": "6. Grounded Synthesis", "color": "#10B981", "detail": "Synthesized answer grounded strictly in retrieved [Article <id>] PubMed passages."},
+    ]
+    payload_json = json.dumps({"stages": stages})
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: #050810; color: #F8FAFC;
+    font-family: "IBM Plex Mono", Consolas, monospace;
+  }}
+  .shell {{
+    width: 100%; height: 100%; padding: 14px 16px;
+    border-radius: 16px; border: 1px solid rgba(0, 217, 255, 0.24);
+    background: radial-gradient(circle at 80% 20%, rgba(139,92,246,0.16), transparent 55%), #080d1a;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }}
+  .top {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }}
+  .badge {{
+    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #F59E0B;
+  }}
+  .btns button {{
+    padding: 5px 11px; margin-left: 5px; border-radius: 999px;
+    border: 1px solid rgba(0, 217, 255, 0.35); background: rgba(11, 17, 32, 0.85);
+    color: #F8FAFC; font: 600 10.5px/1 "IBM Plex Mono", monospace; cursor: pointer;
+  }}
+  .btns button:hover {{ border-color: #00D9FF; color: #00D9FF; }}
+  .track {{
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 14px 0;
+  }}
+  .step {{
+    padding: 10px 9px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, 0.18); background: rgba(15, 23, 42, 0.72);
+    transition: all 240ms ease; opacity: 0.55;
+  }}
+  .step.done {{ opacity: 0.92; border-color: rgba(16, 185, 129, 0.45); }}
+  .step.active {{
+    opacity: 1; transform: translateY(-4px);
+    border-color: #00D9FF; background: rgba(0, 217, 255, 0.12);
+    box-shadow: 0 10px 24px -12px rgba(0, 217, 255, 0.65);
+  }}
+  .step-num {{ font-size: 10px; color: #00D9FF; margin-bottom: 4px; }}
+  .step-title {{ font-size: 11px; font-weight: 700; color: #F8FAFC; line-height: 1.3; }}
+  .detail-box {{
+    padding: 14px 16px; border-radius: 12px;
+    background: rgba(11, 17, 32, 0.88); border: 1px solid rgba(139, 92, 246, 0.32);
+    min-height: 92px;
+  }}
+  .detail-head {{ font-size: 12.5px; font-weight: 700; color: #00D9FF; margin-bottom: 6px; }}
+  .detail-body {{ font-size: 12px; color: #CBD5E1; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }}
+  @media (max-width: 720px) {{ .track {{ grid-template-columns: repeat(2, 1fr); }} }}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top">
+    <span class="badge">Retrieval Result Replay · Post-Execution Trace</span>
+    <div class="btns">
+      <button id="btnPlay">Pause</button>
+      <button id="btnNext">Next Stage →</button>
+      <button id="btnRestart">Restart</button>
+    </div>
+  </div>
+  <div class="track" id="track"></div>
+  <div class="detail-box">
+    <div class="detail-head" id="dHead"></div>
+    <div class="detail-body" id="dBody"></div>
+  </div>
+</div>
+<script>
+(function() {{
+  const {{ stages }} = {payload_json};
+  const track = document.getElementById("track");
+  const dHead = document.getElementById("dHead");
+  const dBody = document.getElementById("dBody");
+  let idx = 0, playing = true;
+
+  const els = stages.map((s, i) => {{
+    const el = document.createElement("div");
+    el.className = "step";
+    el.innerHTML = `<div class="step-num" style="color:${{s.color}}">STAGE 0${{s.id}}</div><div class="step-title">${{s.title.slice(3)}}</div>`;
+    el.addEventListener("click", () => {{ idx = i; render(); }});
+    track.appendChild(el);
+    return el;
+  }});
+
+  function render() {{
+    els.forEach((el, i) => {{
+      el.classList.toggle("active", i === idx);
+      el.classList.toggle("done", i < idx);
+    }});
+    dHead.textContent = stages[idx].title;
+    dHead.style.color = stages[idx].color;
+    dBody.textContent = stages[idx].detail;
+  }}
+  render();
+
+  const timer = setInterval(() => {{
+    if (!playing) return;
+    idx = (idx + 1) % stages.length;
+    render();
+  }}, 2400);
+
+  document.getElementById("btnPlay").addEventListener("click", e => {{
+    playing = !playing;
+    e.target.textContent = playing ? "Pause" : "Play";
+  }});
+  document.getElementById("btnNext").addEventListener("click", () => {{ idx = (idx + 1) % stages.length; render(); }});
+  document.getElementById("btnRestart").addEventListener("click", () => {{ idx = 0; render(); }});
+  window.addEventListener("pagehide", () => clearInterval(timer));
+}})();
+</script>
+</body>
+</html>"""
+
+
+def render_pipeline_3d(height_px: int = 520) -> str:
+    """Render an interactive Three.js 3D visualization of the verified 5-phase GraphRAG architecture."""
+    phases = [
+        {
+            "id": 1,
+            "name": "Phase 1 · Semantic Chunking",
+            "color": "#00D9FF",
+            "tech": "pySBD, Sentence-Transformers (all-MiniLM-L6-v2), HDBSCAN, AgglomerativeClustering, UMAP",
+            "inputs": "4,500 ccdv/pubmed-summarization + 500 aligned qiaojin/PubMedQA abstracts",
+            "outputs": "12,034 semantic chunks (384-dim embeddings) + UMAP topic projection",
+            "files": "chunker.py, src/data_loader.py",
+            "role": "Splits scientific abstracts into sentences and clusters embeddings into topically cohesive units without cutting findings mid-thought.",
+        },
+        {
+            "id": 2,
+            "name": "Phase 2 · Knowledge Graph",
+            "color": "#8B5CF6",
+            "tech": "Neo4j 5.26 + APOC, SciSpacy (en_core_sci_sm), src/entity_typer.py",
+            "inputs": "Semantic chunks + 384-dim embeddings + article metadata",
+            "outputs": "5,000 Articles, 12,034 Chunks, 71,291 Entities, 229,044 edges, chunk_embedding vector index",
+            "files": "graph_builder.py, src/entity_typer.py, src/ingest.py",
+            "role": "Extracts & normalizes biomedical entities, filters stop-entities, types concepts, links cosine > 0.85 chunks, and indexes vectors in Neo4j.",
+        },
+        {
+            "id": 3,
+            "name": "Phase 3 · Multi-Hop RAG",
+            "color": "#10B981",
+            "tech": "Neo4j Vector + Lucene Fulltext, Groq / Gemini / OpenRouter / Ollama / OpenAI",
+            "inputs": "Natural-language biomedical question + pipeline flags",
+            "outputs": "Depth <= 2 expanded candidate chunks, reasoning paths, streamed cited answer, groundedness ratio",
+            "files": "rag_pipeline.py, src/llm_client.py",
+            "role": "Combines vector & hybrid seeds with depth <= 2 graph traversal and relevance-gated scoring to synthesize grounded [Article <id>] answers.",
+        },
+        {
+            "id": 4,
+            "name": "Phase 4 · Evaluation Suite",
+            "color": "#F59E0B",
+            "tech": "rouge-score, bert-score (distilbert-base-uncased), nbformat, Jupyter",
+            "inputs": "200 aligned PubMedQA retrieval queries & 30 generation queries",
+            "outputs": "Recall@5/10, Hit@5/10, MRR (0.9302), ROUGE-L (0.2107), BERTScore F1 (0.8027)",
+            "files": "evaluate.py, evaluation.ipynb, tests/test_pipeline.py",
+            "role": "Benchmarks fixed-token, semantic vector, graph-expanded, and GDS-reranked configurations on verified PubMedQA ground truth.",
+        },
+        {
+            "id": 5,
+            "name": "Phase 5 · GDS & 3D Explorer",
+            "color": "#00D9FF",
+            "tech": "Neo4j GDS (PageRank / Betweenness), Three.js 0.160 WebGL, Chart.js, Streamlit",
+            "inputs": "Candidate subgraphs, Cypher queries, entity pairs, uploaded PDFs",
+            "outputs": "Centrality-reranked passages, query sub-questions, interactive 3D Knowledge Universe",
+            "files": "src/gds_reranker.py, src/query_decomposer.py, app.py, ui/scene3d.py, ui/charts.py",
+            "role": "Applies LLM query decomposition, GDS subgraph centrality re-ranking, and renders the interactive 3D scientific command center.",
+        },
+    ]
+    phases_json = json.dumps(phases)
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: {height_px}px; overflow: hidden;
+    background: #050810; color: #F8FAFC;
+    font-family: "IBM Plex Mono", Consolas, monospace;
+  }}
+  #wrap {{
+    position: relative; width: 100%; height: 100%;
+    border-radius: 18px; border: 1px solid rgba(0, 217, 255, 0.22);
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #111b33 0%, #050810 78%);
+  }}
+  canvas {{ display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }}
+  .pills {{
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; flex-wrap: wrap; gap: 6px; z-index: 12;
+  }}
+  .pills button {{
+    padding: 6px 11px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(11, 17, 32, 0.85);
+    color: #CBD5E1; font: 600 10.5px/1 "IBM Plex Mono", monospace; cursor: pointer;
+  }}
+  .pills button.active {{ border-color: #00D9FF; color: #00D9FF; background: rgba(0, 217, 255, 0.14); }}
+  .panel {{
+    position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 12;
+    padding: 14px 16px; border-radius: 14px;
+    background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(0, 217, 255, 0.34);
+    backdrop-filter: blur(12px);
+    display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px;
+  }}
+  .panel h3 {{ font-size: 13px; color: #00D9FF; margin-bottom: 5px; }}
+  .panel p {{ font-size: 11px; color: #CBD5E1; line-height: 1.45; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }}
+  .kv-lbl {{ font-size: 9.5px; color: #8B5CF6; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }}
+  .kv-val {{ font-size: 10.5px; color: #E2E8F0; margin-bottom: 6px; line-height: 1.38; }}
+  @media (max-width: 720px) {{ .panel {{ grid-template-columns: 1fr; max-height: 210px; overflow-y: auto; }} }}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="pills" id="pills"></div>
+  <div class="panel" id="panel"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function() {{
+  const PHASES = {phases_json};
+  const wrap = document.getElementById("wrap");
+  const pillsEl = document.getElementById("pills");
+  const panelEl = document.getElementById("panel");
+  const W = wrap.clientWidth || 920, H = wrap.clientHeight || {height_px};
+  let active = 0;
+
+  function renderPanel(idx) {{
+    active = idx;
+    const p = PHASES[idx];
+    [...pillsEl.children].forEach((b, i) => b.classList.toggle("active", i === idx));
+    panelEl.innerHTML = `
+      <div>
+        <h3 style="color:${{p.color}}">${{p.name}}</h3>
+        <p>${{p.role}}</p>
+        <div class="kv-lbl" style="margin-top:8px">Source Modules</div>
+        <div class="kv-val">${{p.files}}</div>
+      </div>
+      <div>
+        <div class="kv-lbl">Technologies</div>
+        <div class="kv-val">${{p.tech}}</div>
+      </div>
+      <div>
+        <div class="kv-lbl">Inputs</div>
+        <div class="kv-val">${{p.inputs}}</div>
+        <div class="kv-lbl">Outputs</div>
+        <div class="kv-val">${{p.outputs}}</div>
+      </div>`;
+  }}
+
+  PHASES.forEach((p, i) => {{
+    const b = document.createElement("button");
+    b.textContent = `0${{p.id}} · ${{p.name.split("·")[1].trim()}}`;
+    b.addEventListener("click", () => renderPanel(i));
+    pillsEl.appendChild(b);
+  }});
+  renderPanel(0);
+
+  if (typeof THREE === "undefined") return;
+  let renderer;
+  try {{ renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }}); }} catch (e) {{ return; }}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(W, H);
+  wrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 100);
+  camera.position.set(0, 2.2, 11.2);
+
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+  const pl = new THREE.PointLight(0x00d9ff, 3.0, 35); pl.position.set(4, 6, 8); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x8b5cf6, 2.5, 35); pl2.position.set(-5, -3, 6); scene.add(pl2);
+
+  const group = new THREE.Group();
+  group.position.y = 0.9;
+  scene.add(group);
+
+  const meshes = [];
+  const positions = PHASES.map((_, i) => new THREE.Vector3((i - 2) * 2.45, Math.sin(i * 0.9) * 0.35, 0));
+  PHASES.forEach((p, i) => {{
+    const box = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.68, 0),
+      new THREE.MeshStandardMaterial({{ color: p.color, emissive: p.color, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.3 }})
+    );
+    box.position.copy(positions[i]);
+    box.userData = {{ idx: i }};
+    group.add(box);
+    meshes.push(box);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.025, 10, 48),
+      new THREE.MeshBasicMaterial({{ color: p.color, transparent: true, opacity: 0.45 }})
+    );
+    ring.position.copy(positions[i]);
+    ring.rotation.x = Math.PI / 2.2;
+    group.add(ring);
+  }});
+
+  // Connecting pipeline rails + flowing data packets
+  const lineCoords = [];
+  for (let i = 0; i < positions.length - 1; i++) {{
+    lineCoords.push(positions[i].x, positions[i].y, positions[i].z, positions[i + 1].x, positions[i + 1].y, positions[i + 1].z);
+  }}
+  const lGeo = new THREE.BufferGeometry();
+  lGeo.setAttribute("position", new THREE.Float32BufferAttribute(lineCoords, 3));
+  group.add(new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({{ color: 0x00d9ff, transparent: true, opacity: 0.55 }})));
+
+  const packets = [];
+  const pktGeo = new THREE.SphereGeometry(0.09, 10, 10);
+  for (let i = 0; i < positions.length - 1; i++) {{
+    const m = new THREE.Mesh(pktGeo, new THREE.MeshBasicMaterial({{ color: 0x00d9ff }}));
+    group.add(m);
+    packets.push({{ m, a: positions[i], b: positions[i + 1], t: i * 0.22 }});
+  }}
+
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener("pointerdown", e => {{
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(meshes, false);
+    if (hits.length > 0) renderPanel(hits[0].object.userData.idx);
+  }});
+
+  const clock = new THREE.Clock();
+  let rafId = 0;
+  function animate() {{
+    rafId = requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    const targetCamX = positions[active].x * 0.42;
+    camera.position.x += (targetCamX - camera.position.x) * 0.08;
+    camera.lookAt(positions[active].x * 0.28, 0.7, 0);
+
+    meshes.forEach((m, i) => {{
+      m.rotation.y = t * (i === active ? 1.1 : 0.45);
+      const s = i === active ? 1.28 : 0.92;
+      m.scale.lerp(new THREE.Vector3(s, s, s), 0.12);
+    }});
+    packets.forEach(p => {{
+      p.t = (p.t + 0.012) % 1;
+      p.m.position.lerpVectors(p.a, p.b, p.t);
+    }});
+    renderer.render(scene, camera);
+  }}
+  animate();
+
+  window.addEventListener("pagehide", () => {{ cancelAnimationFrame(rafId); renderer.dispose(); }});
 }})();
 </script>
 </body>

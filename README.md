@@ -277,19 +277,22 @@ erDiagram
 
 ## Screenshots and Demonstration
 
-> **Note**: Application UI screenshots are not currently committed in the repository (`outputs/` is git-ignored to keep the repository lightweight). Only the custom vector banner ([`docs/assets/banner.svg`](docs/assets/banner.svg)) is tracked.
+All screenshots below are genuine live captures from **PubGraph 3D** running against Neo4j 5.26 (`5,000` PubMed abstracts, `12,034` chunks, `71,291` entities, `229,044` relationships) at `1440×900`.
 
-### How to Capture Screenshots Locally
+### 3D Scientific Landing Page
+![PubGraph 3D Landing Page](docs/assets/screenshots/landing_3d.png)
 
-Once the application is running at `http://localhost:8501`:
+### Research Command Center — Live Overview Dashboard
+![PubGraph 3D Overview Dashboard](docs/assets/screenshots/overview_dashboard.png)
 
-1. **Cover Page**: Open `http://localhost:8501` and capture the 3D hero knowledge orb, corpus strip, and 5-phase architecture section.
-2. **Overview Dashboard**: Click **Instant demo ✦** (or sign in) to capture the live Neo4j KPIs, 3D preview subgraph, and animated Chart.js visualizations.
-3. **3D Knowledge Graph Explorer**: Navigate to **Knowledge graph** (`⬡`), orbit the labeled 3D subgraph, and toggle **2D PyVis** for comparison.
-4. **Ask Graph & Concept Path Finder**: Run a sample query on **Ask Graph** (`✦`) to capture streamed grounded answers + groundedness gauge, and run `mitochondria` $\rightarrow$ `apoptosis` on **Concept path finder** (`⟁`).
-5. **Benchmarks**: Navigate to **Benchmarks** (`▤`) to capture the animated bar/radar charts, 3D trade-off plot, and side-by-side PubMedQA answer comparison.
+### Advanced 3D Knowledge Universe (InstancedMesh · 7 Layout Modes · Live FPS HUD)
+![PubGraph 3D Knowledge Universe](docs/assets/screenshots/knowledge_universe_3d.png)
 
-Save screenshots under `docs/assets/screenshots/` and embed them here with relative paths.
+### 3D Semantic Embedding Landscape (384-Dim Neo4j Vectors Projected to 3D)
+![PubGraph 3D Semantic Embedding Landscape](docs/assets/screenshots/semantic_landscape_3d.png)
+
+### Interactive 3D 5-Phase Pipeline Architecture
+![PubGraph 3D Pipeline Architecture](docs/assets/screenshots/architecture_3d.png)
 
 ---
 
@@ -556,7 +559,7 @@ Evaluated on **200** aligned PubMedQA questions for retrieval and **30** questio
 - [x] Add GitHub Actions CI pipeline for automated `pytest` and syntax checks
 - [ ] Add lean `requirements-cloud.txt` and Neo4j AuraDB Free deployment guide for 24/7 cloud hosting
 - [ ] Migrate `st.components.v1.html` calls to `st.iframe` ahead of Streamlit's 2026 deprecation window
-- [ ] Capture and commit high-resolution screenshots of the live PubGraph 3D UI under `docs/assets/screenshots/`
+- [x] Capture and commit high-resolution screenshots of the live PubGraph 3D UI under `docs/assets/screenshots/`
 
 ### Research Extensions
 

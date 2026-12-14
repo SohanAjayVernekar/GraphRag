@@ -133,7 +133,7 @@ def render_animated_donut_chart(
       datasets: [{{
         data: D.values,
         backgroundColor: D.colors,
-        borderColor: "#1b1924",
+        borderColor: "#0B1120",
         borderWidth: 3,
         hoverOffset: 14,
         borderRadius: 5
@@ -207,9 +207,9 @@ def render_animated_scores_chart(
   const ctx = document.getElementById("scores").getContext("2d");
 
   const limeGrad = ctx.createLinearGradient(0, 10, 0, {height_px - 60});
-  limeGrad.addColorStop(0, "rgba(217, 247, 151, 0.28)");
-  limeGrad.addColorStop(0.65, "rgba(189, 166, 250, 0.08)");
-  limeGrad.addColorStop(1, "rgba(23, 21, 30, 0.0)");
+  limeGrad.addColorStop(0, "rgba(0, 217, 255, 0.28)");
+  limeGrad.addColorStop(0.65, "rgba(139, 92, 246, 0.10)");
+  limeGrad.addColorStop(1, "rgba(5, 8, 16, 0.0)");
 
   const datasets = D.series.map((s, idx) => ({{
     label: s.name,

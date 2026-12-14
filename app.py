@@ -22,7 +22,15 @@ from ui.charts import (
     render_animated_radar_chart,
     render_animated_scores_chart,
 )
-from ui.scene3d import render_hero_3d_model, render_subgraph_3d
+from ui.molecular import VERIFIED_PDB_EXAMPLES, render_molecular_viewer
+from ui.scene3d import (
+    LAYOUT_MODES,
+    PERF_PRESETS,
+    render_hero_3d_model,
+    render_pipeline_3d,
+    render_retrieval_replay_3d,
+    render_subgraph_3d,
+)
 
 if TYPE_CHECKING:
     from rag_pipeline import GraphRAGPipeline
@@ -36,12 +44,12 @@ st.set_page_config(
 )
 
 ENTITY_COLORS = {
-    "Gene/Protein": "#BDA6FA",
-    "Disease/Condition": "#FFA8AC",
-    "Drug/Compound": "#89D8C7",
-    "Anatomy/Cell": "#C8E98D",
-    "Procedure/Assay": "#EFCA85",
-    "Biomedical Concept": "#B5B0C3",
+    "Gene/Protein": "#8B5CF6",
+    "Disease/Condition": "#F43F5E",
+    "Drug/Compound": "#10B981",
+    "Anatomy/Cell": "#00D9FF",
+    "Procedure/Assay": "#F59E0B",
+    "Biomedical Concept": "#94A3B8",
 }
 
 DEMO_USERNAME = os.getenv("APP_USERNAME", "researcher")
@@ -55,9 +63,9 @@ BRAND = (
 
 
 THEME_ACCENTS = {
-    "Violet & Lime (Default)": ("#cbbaff", "#d9f797"),
-    "Cyan & Emerald": ("#7dd3fc", "#6ee7b7"),
-    "Coral & Amber": ("#fda4af", "#fcd34d"),
+    "Scientific Cyan & Violet (Default)": ("#8B5CF6", "#00D9FF"),
+    "Emerald & Cyan": ("#10B981", "#00D9FF"),
+    "Quantum Violet & Gold": ("#8B5CF6", "#F59E0B"),
 }
 
 
@@ -135,9 +143,11 @@ def render_copy_button(text: str, label: str = "Copy answer") -> None:
 
 def apply_theme(public_page: bool = False) -> None:
     stylesheet = (Path(__file__).parent / "ui" / "theme.css").read_text(encoding="utf-8")
-    accent_name = st.session_state.get("theme_accent", "Violet & Lime (Default)")
-    primary_acc, secondary_acc = THEME_ACCENTS.get(accent_name, ("#cbbaff", "#d9f797"))
-    stylesheet += f"\n:root {{ --violet: {primary_acc}; --lime: {secondary_acc}; }}\n"
+    accent_name = st.session_state.get("theme_accent", "Scientific Cyan & Violet (Default)")
+    primary_acc, secondary_acc = THEME_ACCENTS.get(accent_name, ("#8B5CF6", "#00D9FF"))
+    stylesheet += f"\n:root {{ --violet: {primary_acc}; --lime: {secondary_acc}; --cyan: {secondary_acc}; }}\n"
+    if not st.session_state.get("animations_enabled", True):
+        stylesheet += "\n*, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }\n"
     if public_page:
         stylesheet += """
         [data-testid="stSidebar"], [data-testid="stHeader"],
@@ -415,26 +425,27 @@ def render_cover_page() -> None:
             <a href="#corpus" target="_self">Corpus</a>
             <a href="#architecture" target="_self">Architecture</a>
             <a href="#methods" target="_self">Features</a>
+            <a href="https://github.com/SohanAjayVernekar/GraphRag/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Docs ↗</a>
+            <a href="https://github.com/SohanAjayVernekar/GraphRag" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </nav>
-          <span class="masthead-status"><i aria-hidden="true"></i>PubMed · Neo4j · 3D</span>
+          <span class="masthead-status"><i aria-hidden="true"></i>PubMed · Neo4j · WebGL 3D</span>
         </header>
         """,
         unsafe_allow_html=True,
     )
-    copy, illustration = st.columns([1.05, 1.15], gap="large")
+    copy, illustration = st.columns([1.08, 1.12], gap="large")
     with copy:
         st.markdown(
             """
             <div class="hero-copy">
-              <div class="eyebrow"><i aria-hidden="true"></i>Scientific literature explorer</div>
-              <h1>Explore the<br><em>PubMed graph.</em></h1>
-              <p>Ask a biomedical question and trace grounded evidence across 5,000 PubMed abstracts,
-              semantic passages, and 71,291 interconnected biomedical entities.</p>
+              <div class="eyebrow"><i aria-hidden="true"></i>Next-generation scientific intelligence</div>
+              <h1>Discover the Hidden Connections in <em>Scientific Knowledge.</em></h1>
+              <p>Explore biomedical literature through immersive 3D knowledge graphs, semantic intelligence, and graph-powered AI research.</p>
               <div class="hero-tags">
-                <span>Semantic Chunking</span>
-                <span>Neo4j Knowledge Graph</span>
-                <span>GDS PageRank</span>
-                <span>3D Explorer</span>
+                <span>5,000 PubMed Abstracts</span>
+                <span>Neo4j 5.26 + GDS</span>
+                <span>Three.js 3D Universe</span>
+                <span>Multi-Hop GraphRAG</span>
               </div>
             </div>
             """,
@@ -442,17 +453,33 @@ def render_cover_page() -> None:
         )
         cta1, cta2 = st.columns([1, 1], gap="small")
         with cta1:
-            if st.button("Open workspace  →", type="primary", use_container_width=True):
-                st.session_state["auth_stage"] = "login"
-                st.rerun()
-        with cta2:
-            if st.button("Instant demo  ✦", use_container_width=True):
+            if st.button("Launch Research Workspace  →", type="primary", use_container_width=True):
                 st.session_state["authenticated"] = True
                 st.session_state["username"] = DEMO_USERNAME
                 st.session_state["auth_stage"] = "app"
+                st.session_state["nav_page"] = "Overview"
                 st.rerun()
+        with cta2:
+            if st.button("Explore 3D Knowledge Graph  ✦", use_container_width=True):
+                st.session_state["authenticated"] = True
+                st.session_state["username"] = DEMO_USERNAME
+                st.session_state["auth_stage"] = "app"
+                st.session_state["nav_page"] = "Knowledge graph"
+                st.rerun()
+        if st.button("Researcher Sign In", key="cover_login_btn"):
+            st.session_state["auth_stage"] = "login"
+            st.rerun()
     with illustration:
-        components.html(render_hero_3d_model(height_px=600), height=606, scrolling=False)
+        components.html(
+            render_hero_3d_model(
+                height_px=580,
+                perf_preset=st.session_state.get("perf_preset", "Balanced"),
+                animations_enabled=st.session_state.get("animations_enabled", True),
+            ),
+            height=588,
+            scrolling=False,
+        )
+        st.caption("Illustrative 3D knowledge universe on the landing page. Live Neo4j PubMed graph data loads inside the workspace.")
 
     st.markdown(
         """
@@ -928,6 +955,8 @@ def render_ask_page(analytics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
+    components.html(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
+
     st.markdown(
         f"""
         <div class="vx-seg-bar">
@@ -990,9 +1019,9 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
         cap_col, mode_col = st.columns([1.8, 1])
         with cap_col:
             if saved:
-                st.caption(f"Showing subgraph for last query: **{saved['query']}**")
+                st.caption(f"Live Neo4j subgraph for last query: **{saved['query']}**")
             else:
-                st.caption("Sample PubMedQA graph. Ask a question in **Ask Graph** to see the connections behind your answer.")
+                st.caption("Live Neo4j interconnected biomedical hub subgraph. Ask a question in **Ask Graph** to inspect query-specific connections.")
         with mode_col:
             graph_view = st.radio(
                 "Graph view",
@@ -1001,9 +1030,39 @@ def render_knowledge_graph_page(analytics: dict[str, Any]) -> None:
                 label_visibility="collapsed",
             )
 
+        if graph_view == "3D Interactive":
+            c_lay, c_perf, c_rel = st.columns([1.3, 1.0, 1.5])
+            with c_lay:
+                layout_mode = st.selectbox("3D Layout Mode", options=LAYOUT_MODES, index=0)
+            with c_perf:
+                perf_preset = st.selectbox(
+                    "WebGL Quality Preset",
+                    options=list(PERF_PRESETS.keys()),
+                    index=list(PERF_PRESETS.keys()).index(st.session_state.get("perf_preset", "Balanced")),
+                )
+                st.session_state["perf_preset"] = perf_preset
+            with c_rel:
+                rel_filter = st.multiselect(
+                    "Relationship Filter",
+                    options=["HAS_CHUNK", "MENTIONS", "SEMANTIC_SIMILAR"],
+                    default=["HAS_CHUNK", "MENTIONS", "SEMANTIC_SIMILAR"],
+                )
+
         if subgraph.get("nodes"):
             if graph_view == "3D Interactive":
-                components.html(render_subgraph_3d(subgraph, ENTITY_COLORS, height_px=680), height=688, scrolling=False)
+                components.html(
+                    render_subgraph_3d(
+                        subgraph,
+                        ENTITY_COLORS,
+                        height_px=680,
+                        layout_mode=layout_mode,
+                        perf_preset=perf_preset,
+                        rel_filter=rel_filter,
+                        animations_enabled=st.session_state.get("animations_enabled", True),
+                    ),
+                    height=688,
+                    scrolling=False,
+                )
             else:
                 components.html(render_pyvis_subgraph(subgraph, height_px=660), height=670, scrolling=False)
         else:
@@ -1224,22 +1283,224 @@ def render_benchmarks_page(analytics: dict[str, Any]) -> None:
                 st.dataframe(comp_df, use_container_width=True, hide_index=True)
 
 
+@st.cache_data(ttl=600)
+def get_embedding_landscape_3d(limit: int = 450, n_clusters: int = 6) -> pd.DataFrame:
+    """Fetch real 384-dim chunk embeddings from Neo4j and project them into 3D via PCA + KMeans."""
+    import numpy as np
+    from sklearn.cluster import KMeans
+    from sklearn.decomposition import PCA
+
+    with get_neo4j_driver().session(database=settings.neo4j_database) as session:
+        rows = [
+            dict(r)
+            for r in session.run(
+                """
+                MATCH (a:Article)-[:HAS_CHUNK]->(c:Chunk)
+                WHERE c.embedding IS NOT NULL
+                RETURN c.chunk_id AS chunk_id, a.article_id AS article_id,
+                       coalesce(a.title, a.article_id) AS title,
+                       coalesce(a.source, 'pubmed') AS source,
+                       left(coalesce(c.text, ''), 260) AS snippet,
+                       c.embedding AS embedding
+                LIMIT $limit
+                """,
+                limit=int(limit),
+            )
+        ]
+    if len(rows) < 6:
+        return pd.DataFrame()
+
+    mat = np.asarray([r["embedding"] for r in rows], dtype=np.float32)
+    coords = PCA(n_components=3, random_state=42).fit_transform(mat)
+    k = min(n_clusters, len(rows))
+    clusters = KMeans(n_clusters=k, random_state=42, n_init="auto").fit_predict(mat)
+
+    return pd.DataFrame(
+        {
+            "chunk_id": [r["chunk_id"] for r in rows],
+            "article_id": [str(r["article_id"]) for r in rows],
+            "title": [str(r["title"]) for r in rows],
+            "source": [str(r["source"]) for r in rows],
+            "snippet": [str(r["snippet"]) for r in rows],
+            "cluster": [f"Topic Cluster {c + 1}" for c in clusters],
+            "x": coords[:, 0],
+            "y": coords[:, 1],
+            "z": coords[:, 2],
+        }
+    )
+
+
 def render_umap_page(analytics: dict[str, Any]) -> None:
-    """Page 5: Semantic Chunk Space (1 feature: Interactive UMAP Projection)."""
+    """Page 5: 3D Semantic Embedding Landscape + 2D UMAP Projection."""
     render_page_header(
-        "Semantic map",
-        "Explore a UMAP projection of the passages, colored by topic cluster.",
+        "Semantic embedding landscape",
+        "Explore 384-dimensional biomedical chunk embeddings projected into interactive 3D space alongside the 2D UMAP map.",
         analytics,
     )
-    with st.container(border=True):
-        html_path = settings.outputs_dir / "semantic_chunks_umap.html"
-        png_path = settings.outputs_dir / "semantic_chunks_umap.png"
-        if html_path.exists():
-            components.html(html_path.read_text(encoding="utf-8"), height=780, scrolling=True)
-        elif png_path.exists():
-            st.image(str(png_path), use_container_width=True)
+    tab3d, tab2d = st.tabs(["3D Embedding Landscape (Live Neo4j)", "2D UMAP Projection"])
+
+    with tab3d:
+        st.caption(
+            "Scientific note: This 3D landscape is a PCA dimensionality reduction of the original 384-dimensional "
+            "`all-MiniLM-L6-v2` vectors stored in Neo4j. Dimensionality reduction summarizes global structure and does "
+            "not preserve every pairwise distance from the full embedding space."
+        )
+        ctrl1, ctrl2, ctrl3 = st.columns([1.4, 1.0, 1.0])
+        with ctrl1:
+            search_kw = st.text_input("Filter passages by keyword", placeholder="e.g., cancer, insulin, therapy, cell")
+        with ctrl2:
+            sample_n = st.selectbox("Sample passages", [250, 450, 750], index=1)
+        with ctrl3:
+            cam_view = st.selectbox("Camera perspective", ["Isometric", "Top-Down", "Side Profile"])
+
+        try:
+            df3d = get_embedding_landscape_3d(limit=sample_n)
+        except Exception as exc:
+            st.warning(f"Could not load 384-dim embeddings from Neo4j ({exc}).")
+            df3d = pd.DataFrame()
+
+        if not df3d.empty:
+            cluster_opts = sorted(df3d["cluster"].unique().tolist())
+            selected_clusters = st.multiselect("Highlight topic clusters", cluster_opts, default=cluster_opts)
+            filtered = df3d[df3d["cluster"].isin(selected_clusters)]
+            if search_kw.strip():
+                kw = search_kw.strip().lower()
+                filtered = filtered[
+                    filtered["title"].str.lower().str.contains(kw, na=False)
+                    | filtered["snippet"].str.lower().str.contains(kw, na=False)
+                ]
+
+            palette = ["#00D9FF", "#8B5CF6", "#10B981", "#F59E0B", "#F43F5E", "#38BDF8"]
+            fig = go.Figure()
+            for idx, cl in enumerate(sorted(filtered["cluster"].unique().tolist())):
+                sub = filtered[filtered["cluster"] == cl]
+                fig.add_trace(
+                    go.Scatter3d(
+                        x=sub["x"],
+                        y=sub["y"],
+                        z=sub["z"],
+                        mode="markers",
+                        name=f"{cl} ({len(sub)})",
+                        text=sub["title"],
+                        customdata=sub[["article_id", "snippet"]],
+                        hovertemplate="<b>%{text}</b><br>Article %{customdata[0]}<br>%{customdata[1]}<extra></extra>",
+                        marker=dict(size=4.5, color=palette[idx % len(palette)], opacity=0.86),
+                    )
+                )
+
+            # Highlight retrieved chunks from the latest query if present
+            saved = st.session_state.get("last_result")
+            if saved:
+                ret_ids = {c["chunk_id"] for c in saved["details"].get("chunks", [])}
+                matched_ret = df3d[df3d["chunk_id"].isin(ret_ids)]
+                if not matched_ret.empty:
+                    fig.add_trace(
+                        go.Scatter3d(
+                            x=matched_ret["x"],
+                            y=matched_ret["y"],
+                            z=matched_ret["z"],
+                            mode="markers",
+                            name="Last Query Retrieved Seeds",
+                            text=matched_ret["title"],
+                            marker=dict(size=9, color="#F8FAFC", symbol="diamond", line=dict(color="#00D9FF", width=2)),
+                        )
+                    )
+
+            cam_eye = (
+                dict(x=0.05, y=0.05, z=2.2)
+                if cam_view == "Top-Down"
+                else (dict(x=2.2, y=0.1, z=0.1) if cam_view == "Side Profile" else dict(x=1.45, y=1.45, z=1.25))
+            )
+            fig.update_layout(
+                paper_bgcolor="rgba(5,8,16,0.95)",
+                height=640,
+                margin=dict(l=0, r=0, t=10, b=0),
+                legend=dict(orientation="h", y=-0.04, font=dict(color="#E2E8F0")),
+                scene=dict(
+                    bgcolor="#050810",
+                    camera=dict(eye=cam_eye),
+                    xaxis=dict(title="PC1", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
+                    yaxis=dict(title="PC2", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
+                    zaxis=dict(title="PC3", gridcolor="rgba(0,217,255,0.12)", zeroline=False),
+                ),
+            )
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+            if not filtered.empty:
+                picked = st.selectbox(
+                    "Inspect passage metadata",
+                    options=filtered["chunk_id"].tolist()[:40],
+                    format_func=lambda cid: f"{cid} — {filtered.loc[filtered['chunk_id'] == cid, 'title'].iloc[0][:70]}",
+                )
+                row = filtered[filtered["chunk_id"] == picked].iloc[0]
+                st.markdown(
+                    f'<div class="search-card"><div class="search-card-meta">{html_lib.escape(row["cluster"])} · Article {html_lib.escape(row["article_id"])} · {html_lib.escape(row["source"])}</div>'
+                    f'<div class="search-card-title">{html_lib.escape(row["title"])}</div>'
+                    f'<div class="search-card-body">{html_lib.escape(row["snippet"])}...</div></div>',
+                    unsafe_allow_html=True,
+                )
         else:
-            st.info("A topic map will appear after semantic chunking produces a projection.")
+            st.info("No embeddings available from Neo4j yet. Start Neo4j to explore the 3D embedding landscape.")
+
+    with tab2d:
+        with st.container(border=True):
+            html_path = settings.outputs_dir / "semantic_chunks_umap.html"
+            png_path = settings.outputs_dir / "semantic_chunks_umap.png"
+            if html_path.exists():
+                components.html(html_path.read_text(encoding="utf-8"), height=740, scrolling=True)
+            elif png_path.exists():
+                st.image(str(png_path), use_container_width=True)
+            else:
+                st.info("A 2D UMAP topic map will appear after semantic chunking produces a projection.")
+
+
+def render_architecture_lab_page(analytics: dict[str, Any]) -> None:
+    """Page 12: Interactive 3D 5-Phase Pipeline Architecture & Optional Molecular Structure Viewer."""
+    render_page_header(
+        "Architecture & 3D lab",
+        "Inspect the verified 5-phase GraphRAG pipeline in interactive 3D, or explore verified experimental protein structures via 3Dmol.js.",
+        analytics,
+    )
+    tab_pipe, tab_mol = st.tabs(["3D Pipeline Architecture", "Molecular Structure Viewer (Optional · RCSB PDB)"])
+
+    with tab_pipe:
+        st.caption("Click any 3D phase octahedron or top pill to inspect its verified source modules, technologies, inputs, and outputs.")
+        components.html(render_pipeline_3d(height_px=540), height=548, scrolling=False)
+
+    with tab_mol:
+        st.info(
+            "**Scientific Accuracy Notice**: This optional viewer renders verified experimental 3D molecular structures "
+            "directly from RCSB PDB (`.pdb`) or user-uploaded `.pdb`/`.cif`/`.sdf` files via 3Dmol.js. Text-based biomedical "
+            "entity co-mentions in PubMed abstracts do not imply physical binding or molecular docking."
+        )
+        m1, m2, m3 = st.columns([1.8, 1.1, 0.9])
+        with m1:
+            preset_lbl = st.selectbox("Verified RCSB PDB Structure", list(VERIFIED_PDB_EXAMPLES.keys()))
+            default_pdb, pdb_desc = VERIFIED_PDB_EXAMPLES[preset_lbl]
+            custom_pdb = st.text_input("Or enter a 4-character RCSB PDB ID", value=default_pdb)
+        with m2:
+            mol_style = st.selectbox("Visualization Mode", ["Protein Ribbon", "Ball-and-Stick", "Space-Filling"])
+            show_surface = st.checkbox("Show Van der Waals Surface", value=False)
+        with m3:
+            up_mol = st.file_uploader("Upload PDB / mmCIF / SDF", type=["pdb", "cif", "sdf"])
+
+        st.caption(pdb_desc)
+        up_data, up_fmt = None, "pdb"
+        if up_mol is not None:
+            up_data = up_mol.getvalue().decode("utf-8", errors="ignore")
+            up_fmt = up_mol.name.rsplit(".", 1)[-1].lower()
+        components.html(
+            render_molecular_viewer(
+                pdb_id=custom_pdb or default_pdb,
+                style=mol_style,
+                show_surface=show_surface,
+                uploaded_data=up_data,
+                uploaded_format=up_fmt,
+                height_px=520,
+            ),
+            height=528,
+            scrolling=False,
+        )
 
 
 def render_ingest_page(analytics: dict[str, Any]) -> None:
@@ -1624,14 +1885,23 @@ def render_system_status_page(analytics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
-    c1, c2 = st.columns([1, 1])
+    c1, c2, c3 = st.columns([1, 1, 1])
     with c1:
         if st.button("Refresh live graph cache  ↻", type="primary", use_container_width=True):
             get_graph_analytics.clear()
-            st.toast("Graph cache cleared and refreshed!")
+            get_embedding_landscape_3d.clear()
+            st.toast("Graph & 3D embedding caches cleared!")
             st.rerun()
     with c2:
         st.selectbox("Workspace theme accent", options=list(THEME_ACCENTS.keys()), key="theme_accent")
+    with c3:
+        st.selectbox(
+            "Global 3D WebGL preset",
+            options=list(PERF_PRESETS.keys()),
+            index=list(PERF_PRESETS.keys()).index(st.session_state.get("perf_preset", "Balanced")),
+            key="perf_preset",
+        )
+    st.checkbox("Enable decorative UI & 3D animations", value=st.session_state.get("animations_enabled", True), key="animations_enabled")
     st.caption(f"Embedding model: `{settings.embedding_model}` ({settings.embedding_dim}-dim) · Database: `{settings.neo4j_database}`")
 
 
@@ -1683,6 +1953,8 @@ def render_history_page(analytics: dict[str, Any]) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+    components.html(render_retrieval_replay_3d(saved["query"], details, height_px=340), height=348, scrolling=False)
 
     st.markdown(
         f"""
@@ -1765,6 +2037,7 @@ def main() -> None:
         "Cypher graph lab": render_cypher_lab_page,
         "Benchmarks": render_benchmarks_page,
         "Semantic map": render_umap_page,
+        "Architecture & 3D lab": render_architecture_lab_page,
         "Add a paper": render_ingest_page,
         "Query history": render_history_page,
         "System status": render_system_status_page,
@@ -1789,6 +2062,7 @@ def main() -> None:
         ("Cypher graph lab", "⌘   Cypher graph lab"),
         ("Benchmarks", "▤   Benchmarks"),
         ("Semantic map", "◎   Semantic map"),
+        ("Architecture & 3D lab", "❖   Architecture & 3D lab"),
         ("Add a paper", "＋   Add a paper"),
         ("Query history", "◷   Query history"),
         ("System status", "◉   System status"),

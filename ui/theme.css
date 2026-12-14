@@ -1,14 +1,18 @@
 :root {
-    --canvas: #100f15;
-    --panel: #201e29;
-    --text: #f5f3fa;
-    --muted: #b9b3c8;
-    --line: #403a4e;
-    --violet: #cbbaff;
-    --lime: #d9f797;
+    --canvas: #050810;
+    --navy: #0B1120;
+    --panel: #0E1629;
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+    --line: rgba(148, 163, 184, 0.2);
+    --violet: #8B5CF6;
+    --cyan: #00D9FF;
+    --lime: #00D9FF;
+    --emerald: #10B981;
+    --gold: #F59E0B;
     --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
     --serif: "STIX Two Text", Georgia, serif;
-    --lift: 0 14px 36px -22px #000c;
+    --lift: 0 18px 42px -22px rgba(0, 0, 0, 0.85);
 }
 
 html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
@@ -32,9 +36,9 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .stApp {
     color: var(--text);
     background:
-        radial-gradient(ellipse at 83% 12%, #2d214099, transparent 44rem),
-        radial-gradient(ellipse at 14% 78%, #21302266, transparent 38rem),
-        var(--canvas);
+        radial-gradient(ellipse at 82% 10%, rgba(139, 92, 246, 0.22), transparent 44rem),
+        radial-gradient(ellipse at 14% 82%, rgba(0, 217, 255, 0.14), transparent 40rem),
+        linear-gradient(180deg, var(--canvas) 0%, var(--navy) 100%);
     overflow-x: hidden;
 }
 .stApp::before, .stApp::after {
@@ -42,25 +46,25 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     position: fixed;
     border-radius: 50%;
     pointer-events: none;
-    filter: blur(78px);
+    filter: blur(84px);
     z-index: 0;
-    opacity: 0.42;
+    opacity: 0.36;
 }
 .stApp::before {
-    width: 32rem;
-    height: 32rem;
-    top: -10rem;
-    right: -6rem;
-    background: radial-gradient(circle, #7e57c255, transparent 70%);
-    animation: orb-drift-a 16s ease-in-out infinite alternate;
+    width: 34rem;
+    height: 34rem;
+    top: -12rem;
+    right: -8rem;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.38), transparent 70%);
+    animation: orb-drift-a 18s ease-in-out infinite alternate;
 }
 .stApp::after {
-    width: 28rem;
-    height: 28rem;
-    bottom: -10rem;
-    left: -6rem;
-    background: radial-gradient(circle, #a8e05f38, transparent 70%);
-    animation: orb-drift-b 19s ease-in-out infinite alternate;
+    width: 30rem;
+    height: 30rem;
+    bottom: -12rem;
+    left: -8rem;
+    background: radial-gradient(circle, rgba(0, 217, 255, 0.26), transparent 70%);
+    animation: orb-drift-b 21s ease-in-out infinite alternate;
 }
 @keyframes orb-drift-a {
     0% { transform: translate(0, 0) scale(1); }
@@ -77,12 +81,12 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     padding: 3.85rem clamp(1.25rem, 3vw, 3rem) 5rem;
 }
 .block-container:has(.masthead) {
-    max-width: 1620px;
+    max-width: 1380px;
     padding:
-        max(1.5rem, env(safe-area-inset-top))
-        max(clamp(1.25rem, 3.5vw, 3.5rem), env(safe-area-inset-right))
-        max(5rem, env(safe-area-inset-bottom))
-        max(clamp(1.25rem, 3.5vw, 3.5rem), env(safe-area-inset-left));
+        max(1.1rem, env(safe-area-inset-top))
+        max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-right))
+        max(4.5rem, env(safe-area-inset-bottom))
+        max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left));
 }
 [data-testid="stHeader"] {
     background: linear-gradient(180deg, rgba(16, 15, 21, 0.92) 0%, rgba(16, 15, 21, 0) 100%);
@@ -212,8 +216,8 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 
 /* Hero copy and expansive full-screen cover layout. */
 .hero-copy {
-    padding-top: clamp(3.5rem, 8vh, 6.5rem);
-    padding-bottom: 1.4rem;
+    padding-top: clamp(1.5rem, 3.2vh, 2.75rem);
+    padding-bottom: 1rem;
 }
 .hero-copy, .login-intro, .page-heading { animation: heading-in 420ms ease-out both; }
 @keyframes heading-in {
@@ -237,20 +241,20 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .eyebrow i { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
 .hero-copy h1 {
     color: var(--text);
-    font-size: clamp(4.1rem, 7.2vw, 7.1rem);
-    line-height: .96;
+    font-size: clamp(3.0rem, 4.7vw, 4.75rem);
+    line-height: 1.02;
     font-weight: 600;
-    letter-spacing: -.055em;
+    letter-spacing: -.045em;
     padding: 0;
-    margin: 1.5rem 0 1.45rem;
+    margin: 1.1rem 0 1.1rem;
 }
 .hero-copy em {
-    background: linear-gradient(115deg, #cbbaff 0%, #e4d8ff 48%, #d9f797 100%);
+    background: linear-gradient(115deg, #00D9FF 0%, #8B5CF6 55%, #10B981 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     font: italic 400 1em/.96 var(--serif);
-    letter-spacing: -.055em;
+    letter-spacing: -.045em;
 }
 .hero-copy p, .login-intro p, .page-heading p, .method-grid p {
     color: var(--muted);
@@ -736,10 +740,10 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
     transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 .stApp button[kind="primary"], .stApp button[kind="primaryFormSubmit"] {
-    background: var(--lime);
-    border: 1px solid var(--lime);
-    color: #1e2714;
-    box-shadow: 0 5px 20px -12px #b6ea6e;
+    background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 100%);
+    border: 1px solid rgba(0, 217, 255, 0.7);
+    color: #050810;
+    box-shadow: 0 8px 26px -10px rgba(0, 217, 255, 0.65);
 }
 .stApp button:is([kind="primary"], [kind="primaryFormSubmit"]):disabled {
     background: #363a31;
@@ -749,8 +753,8 @@ html, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .stApp :is(.stButton, .stFormSubmitButton, .stDownloadButton) button:not(:disabled):active { transform: translateY(1px); }
 [data-testid="stSidebar"] {
-    background: #13111a;
-    border-right: 1px solid rgba(203, 186, 255, 0.12);
+    background: linear-gradient(180deg, #070C17 0%, #050810 100%);
+    border-right: 1px solid rgba(0, 217, 255, 0.14);
 }
 @media (min-width: 961px) {
     [data-testid="stSidebar"][aria-expanded="true"] {
