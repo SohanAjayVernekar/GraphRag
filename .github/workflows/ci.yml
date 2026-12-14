@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies (CPU PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r requirements.txt
+
+      - name: Syntax check core modules
+        run: |
+          python -m py_compile app.py chunker.py graph_builder.py rag_pipeline.py evaluate.py \
+            src/config.py src/data_loader.py src/entity_typer.py src/gds_reranker.py \
+            src/ingest.py src/llm_client.py src/query_decomposer.py \
+            ui/scene3d.py ui/charts.py
+
+      - name: Run unit tests
+        run: pytest -q

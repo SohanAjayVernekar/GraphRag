@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">GraphRAG · PubGraph 3D Banner</title>
+  <desc id="desc">Dark-theme biomedical knowledge graph banner for GraphRAG (PubGraph 3D) with interconnected PubMed articles, semantic chunks, and biomedical entities.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E0D14" />
+      <stop offset="55%" stop-color="#171425" />
+      <stop offset="100%" stop-color="#11151C" />
+    </linearGradient>
+    <radialGradient id="glowViolet" cx="78%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#CBBAFF" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#7E57C2" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0E0D14" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowLime" cx="18%" cy="82%" r="36%">
+      <stop offset="0%" stop-color="#D9F797" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0E0D14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentText" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CBBAFF" />
+      <stop offset="55%" stop-color="#E7DEFF" />
+      <stop offset="100%" stop-color="#D9F797" />
+    </linearGradient>
+    <linearGradient id="edgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBBAFF" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#89D8C7" stop-opacity="0.35" />
+    </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CBBAFF" fill-opacity="0.14" />
+    </pattern>
+    <filter id="nodeGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base Canvas -->
+  <rect width="1280" height="360" rx="22" fill="url(#bg)" />
+  <rect width="1280" height="360" rx="22" fill="url(#dotGrid)" />
+  <rect width="1280" height="360" rx="22" fill="url(#glowViolet)" />
+  <rect width="1280" height="360" rx="22" fill="url(#glowLime)" />
+  <rect x="1" y="1" width="1278" height="358" rx="21" fill="none" stroke="#CBBAFF" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Right-side Knowledge Graph Constellation -->
+  <g stroke-linecap="round">
+    <!-- Orbital rings -->
+    <ellipse cx="980" cy="180" rx="215" ry="118" fill="none" stroke="#CBBAFF" stroke-opacity="0.14" stroke-width="1.2" transform="rotate(-14 980 180)" />
+    <ellipse cx="980" cy="180" rx="160" ry="86" fill="none" stroke="#D9F797" stroke-opacity="0.14" stroke-width="1.2" transform="rotate(22 980 180)" />
+
+    <!-- Graph Edges -->
+    <line x1="830" y1="112" x2="950" y2="164" stroke="url(#edgeGrad)" stroke-width="1.8" />
+    <line x1="950" y1="164" x2="1082" y2="112" stroke="#D9F797" stroke-opacity="0.55" stroke-width="1.8" />
+    <line x1="950" y1="164" x2="1032" y2="248" stroke="#89D8C7" stroke-opacity="0.55" stroke-width="1.8" />
+    <line x1="950" y1="164" x2="862" y2="254" stroke="#CBBAFF" stroke-opacity="0.5" stroke-width="1.6" />
+    <line x1="1082" y1="112" x2="1178" y2="178" stroke="#FFA8AC" stroke-opacity="0.5" stroke-width="1.5" />
+    <line x1="1032" y1="248" x2="1178" y2="178" stroke="#89D8C7" stroke-opacity="0.45" stroke-width="1.5" />
+    <line x1="830" y1="112" x2="960" y2="74" stroke="#CBBAFF" stroke-opacity="0.38" stroke-width="1.3" />
+    <line x1="960" y1="74" x2="1082" y2="112" stroke="#D9F797" stroke-opacity="0.35" stroke-width="1.3" />
+    <line x1="862" y1="254" x2="1032" y2="248" stroke="#EFCA85" stroke-opacity="0.38" stroke-width="1.3" />
+    <line x1="782" y1="196" x2="830" y2="112" stroke="#CBBAFF" stroke-opacity="0.3" stroke-width="1.2" />
+    <line x1="782" y1="196" x2="862" y2="254" stroke="#89D8C7" stroke-opacity="0.3" stroke-width="1.2" />
+
+    <!-- Nodes -->
+    <circle cx="950" cy="164" r="16" fill="#D9F797" filter="url(#nodeGlow)" />
+    <circle cx="950" cy="164" r="7" fill="#171425" />
+
+    <circle cx="830" cy="112" r="11" fill="#CBBAFF" filter="url(#nodeGlow)" />
+    <circle cx="1082" cy="112" r="12" fill="#89D8C7" filter="url(#nodeGlow)" />
+    <circle cx="1032" cy="248" r="11" fill="#FFA8AC" filter="url(#nodeGlow)" />
+    <circle cx="862" cy="254" r="9.5" fill="#EFCA85" filter="url(#nodeGlow)" />
+    <circle cx="1178" cy="178" r="10" fill="#CBBAFF" filter="url(#nodeGlow)" />
+    <circle cx="960" cy="74" r="7.5" fill="#C8E98D" />
+    <circle cx="782" cy="196" r="7" fill="#89D8C7" />
+
+    <!-- Subtle Scientific Entity Labels -->
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">
+      <rect x="786" y="76" width="88" height="22" rx="11" fill="#171425" fill-opacity="0.88" stroke="#CBBAFF" stroke-opacity="0.55" />
+      <text x="830" y="91" fill="#F5F3FA" text-anchor="middle">Article</text>
+
+      <rect x="910" y="188" width="80" height="22" rx="11" fill="#171425" fill-opacity="0.9" stroke="#D9F797" stroke-opacity="0.7" />
+      <text x="950" y="203" fill="#D9F797" text-anchor="middle">Chunk</text>
+
+      <rect x="1032" y="76" width="102" height="22" rx="11" fill="#171425" fill-opacity="0.88" stroke="#89D8C7" stroke-opacity="0.6" />
+      <text x="1083" y="91" fill="#89D8C7" text-anchor="middle">Drug/Target</text>
+
+      <rect x="986" y="268" width="94" height="22" rx="11" fill="#171425" fill-opacity="0.88" stroke="#FFA8AC" stroke-opacity="0.6" />
+      <text x="1033" y="283" fill="#FFA8AC" text-anchor="middle">Disease</text>
+
+      <rect x="1128" y="140" width="102" height="22" rx="11" fill="#171425" fill-opacity="0.88" stroke="#CBBAFF" stroke-opacity="0.55" />
+      <text x="1179" y="155" fill="#E7DEFF" text-anchor="middle">Gene/Protein</text>
+    </g>
+  </g>
+
+  <!-- Left-side Brand & Copy -->
+  <g transform="translate(68, 66)">
+    <!-- Eyebrow Pill -->
+    <rect x="0" y="0" width="318" height="30" rx="15" fill="#D9F797" fill-opacity="0.1" stroke="#D9F797" stroke-opacity="0.34" />
+    <circle cx="17" cy="15" r="4" fill="#D9F797" />
+    <text x="30" y="19" fill="#D9F797" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1.2">PUBMED · NEO4J · GRAPH DATA SCIENCE</text>
+
+    <!-- Title -->
+    <text x="0" y="98" fill="#F5F3FA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1.8">
+      Graph<tspan fill="url(#accentText)">RAG</tspan>
+    </text>
+    <text x="292" y="98" fill="#8F88A3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600">· PubGraph 3D</text>
+
+    <!-- Tagline -->
+    <text x="0" y="138" fill="#CFC9DE" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="400">
+      Graph Retrieval-Augmented Generation for Scientific Literature
+    </text>
+    <text x="0" y="166" fill="#9E97B3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15.5">
+      Semantic chunking, SciSpacy biomedical NER, Neo4j multi-hop traversal,
+    </text>
+    <text x="0" y="188" fill="#9E97B3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15.5">
+      GDS centrality re-ranking, and interactive 3D knowledge graph exploration.
+    </text>
+
+    <!-- Verified Corpus Pills -->
+    <g transform="translate(0, 214)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">
+      <rect x="0" y="0" width="154" height="30" rx="8" fill="#201E2B" stroke="#CBBAFF" stroke-opacity="0.28" />
+      <text x="77" y="19" fill="#E8E4F1" text-anchor="middle">5,000 Abstracts</text>
+
+      <rect x="166" y="0" width="156" height="30" rx="8" fill="#201E2B" stroke="#D9F797" stroke-opacity="0.28" />
+      <text x="244" y="19" fill="#D9F797" text-anchor="middle">12,034 Chunks</text>
+
+      <rect x="334" y="0" width="166" height="30" rx="8" fill="#201E2B" stroke="#89D8C7" stroke-opacity="0.28" />
+      <text x="417" y="19" fill="#89D8C7" text-anchor="middle">71,291 Entities</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+title: "GraphRAG (PubGraph 3D): Graph Retrieval-Augmented Generation for Scientific Literature"
+message: "If you use this software in your research or coursework, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Vernekar"
+    given-names: "Sohan Ajay"
+repository-code: "https://github.com/SohanAjayVernekar/GraphRag"
+url: "https://github.com/SohanAjayVernekar/GraphRag"
+license: "MIT"
+version: "1.0.0"
+abstract: >-
+  An end-to-end 5-phase Graph Retrieval-Augmented Generation (GraphRAG) system
+  for biomedical literature combining sentence-level semantic chunking, SciSpacy
+  biomedical NER, a Neo4j 5.26 knowledge graph with 384-dim cosine vector
+  indexing, multi-hop graph traversal, Neo4j Graph Data Science (GDS) centrality
+  re-ranking, LLM query decomposition, and an interactive 3D Streamlit explorer.
+keywords:
+  - graphrag
+  - knowledge-graph
+  - retrieval-augmented-generation
+  - neo4j
+  - pubmed
+  - biomedical-nlp
+  - scispacy
+  - streamlit
+  - threejs
+date-released: "2026-12-08"
